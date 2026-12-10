@@ -10,3 +10,6 @@ DeferredFS uDepthTexture PostEffectFS uHookDepth 24 raw
 DeferredFS uNormalTexture BloomSelectFS uHookGBuffer1 23 raw
 DeferredFS uNormalTexture PostEffectFS uHookGBuffer1 23 raw
 DeferredFS uColorTexture PostEffectFS uHookGBuffer0 19 raw
+# pre-release: BloomSelectFS became SceneDownsampleFS
+DeferredFS uDepthTexture SceneDownsampleFS uHookDepth 24 raw
+DeferredFS uNormalTexture SceneDownsampleFS uHookGBuffer1 23 raw

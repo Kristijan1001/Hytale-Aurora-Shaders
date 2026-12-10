@@ -208,8 +208,7 @@ uniform vec3 uColorFilter = vec3(1.0);
 #define uColorBrightness uColorBrightnessContrast.x
 #define uColorContrast   uColorBrightnessContrast.y
 
-#if DOF_VERSION != 3
-// dof version 1
+// pre-release: a single DoF path (DepthOfField_inc.glsl DepthOfField), no DoF versions.
 uniform sampler2D uDepthTexture;
 
 #if USE_LINEAR_Z
@@ -222,30 +221,9 @@ uniform float uNearBlurry;
 uniform float uNearSharp;
 uniform float uFarSharp;
 uniform float uFarBlurry;
-#endif // DOF_VERSION == 1 || DOF_VERSION == 2 || DOF_VERSION == 3
 
-#if DOF_VERSION == 0
-uniform float uNearBlurMax;
-uniform float uFarBlurMax;
-#endif
-#if DOF_VERSION == 1
-// dof version 2
-uniform sampler2D uBlurTexture;
-#endif
-#if DOF_VERSION == 2
-// dof version 2bis
 uniform sampler2D uNearBlurTexture;
 uniform sampler2D uFarBlurTexture;
-#endif
-#if DOF_VERSION == 3
-// dof version 3
-uniform sampler2D uCoCTexture;
-uniform sampler2D uCoCLowResTexture;
-uniform sampler2D uNearCoCBlurredLowResTexture;
-uniform sampler2D uNearFieldLowResTexture;
-uniform sampler2D uFarFieldLowResTexture;
-uniform sampler2D uSceneColorLowResTexturePoint;
-#endif
 
 #if USE_BLOOM
 uniform sampler2D uBloomTexture;
@@ -309,35 +287,15 @@ vec3 sharpen(in sampler2D tex, in vec2 coords, vec3 pixelColor, float strength)
 
 vec3 computeDepthOfField(out bool isSharp)
 {
-    vec3 dofColor;
-
-    #if DOF_VERSION != 3
     #if USE_LINEAR_Z
         float depth = texture(uDepthTexture, fragTexCoords.xy).r;
         float linearDepth = depth * uFarClip;
     #else
-        // TODO use a function that will be brought by ssao
         float depth = texture(uDepthTexture, fragTexCoords.xy).r * 2.0 - 1.0;
         float linearDepth = getLinearDepthFromDepthNDC(depth, uProjectionMatrix);
     #endif // USE_LINEAR_Z
-    #endif
 
-    #if DOF_VERSION == 0
-        dofColor = DepthOfFieldNaive(uColorTexture, fragTexCoords, uPixelSize, linearDepth, uNearBlurry, uNearSharp, uFarSharp, uFarBlurry, uNearBlurMax, uFarBlurMax, isSharp);
-    #else
-    #if DOF_VERSION == 1
-        dofColor = DepthOfFieldFast(uColorTexture, uBlurTexture, fragTexCoords, linearDepth, uNearBlurry, uNearSharp, uFarSharp, uFarBlurry, isSharp);
-    #else
-    #if DOF_VERSION == 2
-        dofColor = DepthOfFieldFastBis(uColorTexture, uNearBlurTexture, uFarBlurTexture, fragTexCoords, linearDepth, uNearBlurry, uNearSharp, uFarSharp, uFarBlurry, isSharp);
-    #else
-    #if DOF_VERSION == 3
-        dofColor = DepthOfFieldAdvanced(uSceneColorLowResTexturePoint, uCoCTexture, uCoCLowResTexture, uNearCoCBlurredLowResTexture, uNearFieldLowResTexture, uFarFieldLowResTexture, fragTexCoords, uPixelSize, isSharp);
-    #endif
-    #endif
-    #endif
-    #endif
-    return dofColor;
+    return DepthOfField(uColorTexture, uNearBlurTexture, uFarBlurTexture, fragTexCoords, linearDepth, uNearBlurry, uNearSharp, uFarSharp, uFarBlurry, isSharp);
 }
 
 //-------------------------------------------------------------------------------------------------------------------------
@@ -457,7 +415,7 @@ void main()
     // The scene is in gamma space until here, then linearises, blooms and tonemaps.
     vec3 c = pow(max(color.rgb, vec3(0.0)), vec3(2.2));
 
-    // Bloom (BloomSelectFS stores pow(linear / 128, 0.25)).
+    // Bloom (SceneDownsampleFS stores pow(linear / 128, 0.25)).
     #if USE_BLOOM && (SUN_FB_POW || USE_SUNSHAFT) && AU_BLOOM
     if (uApplyBloom == 1) {
         vec3 bloom = bloomColor * bloomColor;

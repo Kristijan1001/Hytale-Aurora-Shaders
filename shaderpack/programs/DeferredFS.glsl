@@ -144,7 +144,7 @@ float getSSAOValue(vec2 texCoords, float depth)
     for (int x = 0; x <= 1; x++) {
         for (int y = 0; y <= 1; y++) {
             vec4 value = textureOffset(uSSAOTexture, texCoords, ivec2(x, y));
-            float lowResDepth = unpackDepth(value.gb);
+            float lowResDepth = unpackUnorm16From2x8(value.gb);   // pre-release: Unorm_inc packing
             float weight = 1.0 / (depth_epsilon + abs(depth - lowResDepth));
             resultValue += value.r * weight;
             totalWeight += weight;
@@ -550,7 +550,7 @@ void main()
         biomeFogParams.x = biomeFogParams.y - 0.0001;
     vec4 biomeFog = computeFog(playerPos, CameraPosition, SunPositionWS,
                               FogTopColor.rgb, FogFrontColor.rgb, FogBackColor.rgb, biomeFogParams, FogMoodParamsA, FogHeightDensityAtViewer,
-                              texCoords, uFogNoiseTexture, SceneBrightness.r);
+                              uFogNoiseTexture, SceneBrightness.r);   // pre-release: no dither seed
     AU_ApplyBiomeFog(color, biomeFog);
 #endif
 #else
