@@ -189,6 +189,24 @@ GLFN(void, glUniformMatrix2fv, (GLint, GLsizei, GLboolean, const GLfloat *))
 GLFN(void, glUniformMatrix3fv, (GLint, GLsizei, GLboolean, const GLfloat *))
 GLFN(void, glUniformMatrix4fv, (GLint, GLsizei, GLboolean, const GLfloat *))
 
+// Pre-release clients set uniforms with glProgramUniform* (DSA) instead of glUniform*.
+GLFN(void, glProgramUniform1f, (GLuint, GLint, GLfloat))
+GLFN(void, glProgramUniform2f, (GLuint, GLint, GLfloat, GLfloat))
+GLFN(void, glProgramUniform3f, (GLuint, GLint, GLfloat, GLfloat, GLfloat))
+GLFN(void, glProgramUniform4f, (GLuint, GLint, GLfloat, GLfloat, GLfloat, GLfloat))
+GLFN(void, glProgramUniform1i, (GLuint, GLint, GLint))
+GLFN(void, glProgramUniform2i, (GLuint, GLint, GLint, GLint))
+GLFN(void, glProgramUniform3i, (GLuint, GLint, GLint, GLint, GLint))
+GLFN(void, glProgramUniform4i, (GLuint, GLint, GLint, GLint, GLint, GLint))
+GLFN(void, glProgramUniform3ui, (GLuint, GLint, GLuint, GLuint, GLuint))
+GLFN(void, glProgramUniform1fv, (GLuint, GLint, GLsizei, const GLfloat *))
+GLFN(void, glProgramUniform2fv, (GLuint, GLint, GLsizei, const GLfloat *))
+GLFN(void, glProgramUniform3fv, (GLuint, GLint, GLsizei, const GLfloat *))
+GLFN(void, glProgramUniform4fv, (GLuint, GLint, GLsizei, const GLfloat *))
+GLFN(void, glProgramUniform1iv, (GLuint, GLint, GLsizei, const GLint *))
+GLFN(void, glProgramUniform1uiv, (GLuint, GLint, GLsizei, const GLuint *))
+GLFN(void, glProgramUniformMatrix4fv, (GLuint, GLint, GLsizei, GLboolean, const GLfloat *))
+
 static int g_helpersResolved;
 static void resolve_helpers(void)
 {
@@ -839,6 +857,28 @@ static void APIENTRY hook_glUniform1uiv(GLint loc, GLsizei n, const GLuint *v) {
 static void APIENTRY hook_glUniformMatrix2fv(GLint loc, GLsizei n, GLboolean t, const GLfloat *v) { UPRE cache_uniform(u, U_M2, n, t, v, n * 4 * sizeof(GLfloat)); UPOST r_glUniformMatrix2fv(real, n, t, v); }
 static void APIENTRY hook_glUniformMatrix3fv(GLint loc, GLsizei n, GLboolean t, const GLfloat *v) { UPRE cache_uniform(u, U_M3, n, t, v, n * 9 * sizeof(GLfloat)); UPOST r_glUniformMatrix3fv(real, n, t, v); }
 static void APIENTRY hook_glUniformMatrix4fv(GLint loc, GLsizei n, GLboolean t, const GLfloat *v) { UPRE cache_uniform(u, U_M4, n, t, v, n * 16 * sizeof(GLfloat)); UPOST r_glUniformMatrix4fv(real, n, t, v); }
+
+// glProgramUniform*: the same virtual-location translation and caching, keyed by the program
+// argument instead of the bound program. Without these the driver gets the hook's virtual
+// locations and every game uniform (samplers included) is dropped.
+#define PUPRE GLint real; EnterCriticalSection(&g_lock); UniformRec *u = vloc_rec(prog_rec(prog, 0), loc, &real);
+static void APIENTRY hook_glProgramUniform1f(GLuint prog, GLint loc, GLfloat a) { PUPRE GLfloat v[1] = {a}; cache_uniform(u, U_1F, 1, 0, v, sizeof v); UPOST r_glProgramUniform1f(prog, real, a); }
+static void APIENTRY hook_glProgramUniform2f(GLuint prog, GLint loc, GLfloat a, GLfloat b) { PUPRE GLfloat v[2] = {a, b}; cache_uniform(u, U_2F, 1, 0, v, sizeof v); UPOST r_glProgramUniform2f(prog, real, a, b); }
+static void APIENTRY hook_glProgramUniform3f(GLuint prog, GLint loc, GLfloat a, GLfloat b, GLfloat c) { PUPRE GLfloat v[3] = {a, b, c}; cache_uniform(u, U_3F, 1, 0, v, sizeof v); UPOST r_glProgramUniform3f(prog, real, a, b, c); }
+static void APIENTRY hook_glProgramUniform4f(GLuint prog, GLint loc, GLfloat a, GLfloat b, GLfloat c, GLfloat d) { PUPRE GLfloat v[4] = {a, b, c, d}; cache_uniform(u, U_4F, 1, 0, v, sizeof v); UPOST r_glProgramUniform4f(prog, real, a, b, c, d); }
+static void APIENTRY hook_glProgramUniform1i(GLuint prog, GLint loc, GLint a) { PUPRE GLint v[1] = {a}; cache_uniform(u, U_1I, 1, 0, v, sizeof v); UPOST r_glProgramUniform1i(prog, real, a); }
+static void APIENTRY hook_glProgramUniform2i(GLuint prog, GLint loc, GLint a, GLint b) { PUPRE GLint v[2] = {a, b}; cache_uniform(u, U_2I, 1, 0, v, sizeof v); UPOST r_glProgramUniform2i(prog, real, a, b); }
+static void APIENTRY hook_glProgramUniform3i(GLuint prog, GLint loc, GLint a, GLint b, GLint c) { PUPRE GLint v[3] = {a, b, c}; cache_uniform(u, U_3I, 1, 0, v, sizeof v); UPOST r_glProgramUniform3i(prog, real, a, b, c); }
+static void APIENTRY hook_glProgramUniform4i(GLuint prog, GLint loc, GLint a, GLint b, GLint c, GLint d) { PUPRE GLint v[4] = {a, b, c, d}; cache_uniform(u, U_4I, 1, 0, v, sizeof v); UPOST r_glProgramUniform4i(prog, real, a, b, c, d); }
+static void APIENTRY hook_glProgramUniform3ui(GLuint prog, GLint loc, GLuint a, GLuint b, GLuint c) { PUPRE GLuint v[3] = {a, b, c}; cache_uniform(u, U_3UI, 1, 0, v, sizeof v); UPOST r_glProgramUniform3ui(prog, real, a, b, c); }
+static void APIENTRY hook_glProgramUniform1fv(GLuint prog, GLint loc, GLsizei n, const GLfloat *v) { PUPRE cache_uniform(u, U_1FV, n, 0, v, n * sizeof(GLfloat)); UPOST r_glProgramUniform1fv(prog, real, n, v); }
+static void APIENTRY hook_glProgramUniform2fv(GLuint prog, GLint loc, GLsizei n, const GLfloat *v) { PUPRE cache_uniform(u, U_2FV, n, 0, v, n * 2 * sizeof(GLfloat)); UPOST r_glProgramUniform2fv(prog, real, n, v); }
+static void APIENTRY hook_glProgramUniform3fv(GLuint prog, GLint loc, GLsizei n, const GLfloat *v) { PUPRE cache_uniform(u, U_3FV, n, 0, v, n * 3 * sizeof(GLfloat)); UPOST r_glProgramUniform3fv(prog, real, n, v); }
+static void APIENTRY hook_glProgramUniform4fv(GLuint prog, GLint loc, GLsizei n, const GLfloat *v) { PUPRE cache_uniform(u, U_4FV, n, 0, v, n * 4 * sizeof(GLfloat)); UPOST r_glProgramUniform4fv(prog, real, n, v); }
+static void APIENTRY hook_glProgramUniform1iv(GLuint prog, GLint loc, GLsizei n, const GLint *v) { PUPRE cache_uniform(u, U_1IV, n, 0, v, n * sizeof(GLint)); UPOST r_glProgramUniform1iv(prog, real, n, v); }
+static void APIENTRY hook_glProgramUniform1uiv(GLuint prog, GLint loc, GLsizei n, const GLuint *v) { PUPRE cache_uniform(u, U_1UIV, n, 0, v, n * sizeof(GLuint)); UPOST r_glProgramUniform1uiv(prog, real, n, v); }
+static void APIENTRY hook_glProgramUniformMatrix4fv(GLuint prog, GLint loc, GLsizei n, GLboolean t, const GLfloat *v) { PUPRE cache_uniform(u, U_M4, n, t, v, n * 16 * sizeof(GLfloat)); UPOST r_glProgramUniformMatrix4fv(prog, real, n, t, v); }
+#undef PUPRE
 
 static void replay_uniform(UniformRec *u)
 {
@@ -4608,6 +4648,10 @@ static PROC hook_get_proc(const char *name)
     HOOK(glUniform3i) HOOK(glUniform4i) HOOK(glUniform3ui) HOOK(glUniform1fv) HOOK(glUniform2fv) HOOK(glUniform3fv)
     HOOK(glUniform4fv) HOOK(glUniform1iv) HOOK(glUniform1uiv) HOOK(glUniformMatrix2fv) HOOK(glUniformMatrix3fv)
     HOOK(glUniformMatrix4fv) HOOK(glActiveTexture) HOOK(glBindSampler)
+    HOOK(glProgramUniform1f) HOOK(glProgramUniform2f) HOOK(glProgramUniform3f) HOOK(glProgramUniform4f)
+    HOOK(glProgramUniform1i) HOOK(glProgramUniform2i) HOOK(glProgramUniform3i) HOOK(glProgramUniform4i)
+    HOOK(glProgramUniform3ui) HOOK(glProgramUniform1fv) HOOK(glProgramUniform2fv) HOOK(glProgramUniform3fv)
+    HOOK(glProgramUniform4fv) HOOK(glProgramUniform1iv) HOOK(glProgramUniform1uiv) HOOK(glProgramUniformMatrix4fv)
     HOOK(glDrawArraysInstanced) HOOK(glDrawElementsInstanced) HOOK(glBlitFramebuffer)
     HOOK(glBufferData) HOOK(glBufferSubData)
     HOOK(glMapBufferRange) HOOK(glUnmapBuffer)

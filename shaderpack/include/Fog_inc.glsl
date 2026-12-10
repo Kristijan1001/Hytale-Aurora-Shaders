@@ -1,18 +1,12 @@
 #ifndef FOG_INCLUDE
 #define FOG_INCLUDE
 
-#include "Dithering_inc.glsl"
-
 #ifndef USE_FOG
 #define USE_FOG 0
 #endif
 
 #ifndef USE_MOOD_FOG
 #define USE_MOOD_FOG 0
-#endif
-
-#ifndef USE_FOG_DITHERING
-#define USE_FOG_DITHERING 0
 #endif
 
 // fogParams :
@@ -68,7 +62,7 @@ float computeDistantFogFactor(vec3 positionFromCamera, vec4 fogParams)
 {
     float fogFactor = 0.0;
 
-    float dist = length(positionFromCamera.xz);
+    float dist = length(positionFromCamera);
     fogFactor = clamp((fogDistanceEnd - dist) / (fogDistanceEnd - fogDistanceStart), 0.0, 1.0);
     fogFactor = clamp(exp(-pow2(4.0 * fogFactor)) * 1.02, 0.0, 1.0);
 
@@ -106,7 +100,7 @@ float computeDistantDepthFogFactor(vec3 positionFromCamera, vec4 fogParams)
 }
 
 void computeMoodFog(vec3 positionFromCamera, vec3 cameraPosition, float heightFalloff, float density, vec3 fogBackColor,
-                    vec3 ditherNoise, bool useSmoothNearMoodColor, float fogHeightDensityAtViewer, float noise, float densityVariationScale, float sceneBrightness,
+                    bool useSmoothNearMoodColor, float fogHeightDensityAtViewer, float noise, float densityVariationScale, float sceneBrightness,
                     inout vec3 fogColor, inout float fogThicknessFactor)
 {
     // Based on CryTek height falloff fog, presented in GDC 2007 presentation.
@@ -139,10 +133,6 @@ void computeMoodFog(vec3 positionFromCamera, vec3 cameraPosition, float heightFa
         float dist = clamp(length(positionFromCamera.xz) * 0.01, 0.0, 1.0);
         fogColor = mix(fogBackColor, fogColor, dist);
     }
-
-#if USE_FOG_DITHERING
-    fogColor = ditherRGB( fogColor, ditherNoise, 255.0);
-#endif
 }
 
 float fetchSceneBrightness(sampler2D sceneBrightnessTexture)
@@ -153,7 +143,7 @@ float fetchSceneBrightness(sampler2D sceneBrightnessTexture)
 
 vec4 computeFog(vec3 positionFromCameraWS, vec3 cameraPosition, vec3 sunDirection,
                 vec3 fogTopColor, vec3 fogFrontColor, vec3 fogBackColor, vec4 fogParams, vec4 fogMoodParams, float fogHeightDensityAtViewer,
-                vec2 ditherNoiseSeed,sampler2D noiseTexture, float sceneBrightness)
+                sampler2D noiseTexture, float sceneBrightness)
 {
 
 #define fogHeightFalloff (fogMoodParams.x)
@@ -187,15 +177,10 @@ vec4 computeFog(vec3 positionFromCameraWS, vec3 cameraPosition, vec3 sunDirectio
         // Custom modif for bloom
 //        smoothMoodFogColor.rgb = mix(color.rgb, smoothMoodFogColor.rgb, hasBloom ? 0.7 : 1);
 
-        vec3 ditherNoise = vec3(0);
-#if USE_FOG_DITHERING
-        ditherNoise = vec3(n2rand_faster_animated(ditherNoiseSeed, fogSpeed));
-#endif // USE_FOG_DITHERING
-
         const bool useSmoothNearMoodColor = USE_SMOOTH_NEAR_MOOD_FOG_COLOR == 1;
 
         float moodFogThickness = 0.0;
-        computeMoodFog(positionFromCameraWS, cameraPosition, fogHeightFalloff, fogGlobalDensity, fogBackColor.rgb, ditherNoise, useSmoothNearMoodColor,
+        computeMoodFog(positionFromCameraWS, cameraPosition, fogHeightFalloff, fogGlobalDensity, fogBackColor.rgb, useSmoothNearMoodColor,
         fogHeightDensityAtViewer, noise, fogDensityVariationScale, sceneBrightness, smoothMoodFogColor, moodFogThickness);
 
         fog.rgb = mix(fog.rgb, smoothMoodFogColor, moodFogThickness);
@@ -234,14 +219,12 @@ vec4 computeFogForSky(vec3 positionFromCameraWS, vec3 cameraPosition, vec3 sunDi
         // Custom modif for bloom
 //        smoothMoodFogColor.rgb = mix(color.rgb, smoothMoodFogColor.rgb, hasBloom ? 0.7 : 1);
 
-        vec3 ditherNoise = vec3(0);
-
         const bool useSmoothNearMoodColor = false;//USE_SMOOTH_NEAR_MOOD_FOG_COLOR == 1;
         const float fogDensityVariationScale = 0.0f;
         const float noise = 0.0f;
 
         float moodFogThickness = 0.0;
-        computeMoodFog(positionFromCameraWS, cameraPosition, fogHeightFalloff, fogGlobalDensity, fogBackColor.rgb, ditherNoise, useSmoothNearMoodColor,
+        computeMoodFog(positionFromCameraWS, cameraPosition, fogHeightFalloff, fogGlobalDensity, fogBackColor.rgb, useSmoothNearMoodColor,
                         fogHeightDensityAtViewer, noise, fogDensityVariationScale, sceneBrightness, smoothMoodFogColor, moodFogThickness);
 
         fog.rgb = smoothMoodFogColor;
