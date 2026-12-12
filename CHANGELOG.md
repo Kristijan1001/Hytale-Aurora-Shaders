@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Hytale 0.8.0 support. The 0.8.0 client changed its shaders, so Aurora's post-processing pass failed to compile and the screen stayed grey with only the UI drawn. Fog lost its dither seed, SSAO depth uses the new packing, depth of field has one path, bloom selection moved into `SceneDownsampleFS`, and the hook now also translates `glProgramUniform*` calls.
+
 ## 1.5.2
 
 - Fixed Coloured light fog flickering in 8x8-pixel squares near lights, introduced in 1.5.1. The fog evaluates every step again; the Area light budget keeps it fast near lava.
