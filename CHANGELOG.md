@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Hytale 0.8.0 support. The 0.8.0 client changed its shaders, so Aurora's post-processing pass failed to compile and the screen stayed grey with only the UI drawn. Fog lost its dither seed, SSAO depth uses the new packing, depth of field has one path, bloom selection moved into `SceneDownsampleFS`, and the hook now also translates `glProgramUniform*` calls.
+- Added macOS support on Apple Silicon. `./install.sh` builds the SDL3 hook for the native client, installs it inside `Hytale.app` and re-signs the app so the game can load it; `./install.sh --uninstall` restores Hypixel's signature. Colored area lights, Coloured light fog, Path tracing, voxel scattering, GI denoising and DLSS stay off on macOS, whose OpenGL 4.1 has no image load/store. See [macOS notes](docs/macos.md).
+- The Linux hook now advances its frame counter every frame, as the Windows hook does. Before, temporal reprojection kept the first frame's camera and `uHookFrame` stayed at 0.
 
 ## 1.5.2
 
