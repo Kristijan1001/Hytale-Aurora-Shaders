@@ -86,6 +86,12 @@ folder for reinstalling after game updates; it is no longer needed to launch the
 - **Custom native launcher:** add `--launcher "/path/to/hytale-launcher"`.
 - **Both versions installed:** select `--backend flatpak` or `--backend native`.
 - **Rebuild:** `./install.sh --build`.
+- **Flatpak ABI compatibility:** before changing SDL3, the installer checks the proxy using the
+  actual Hytale Flatpak runtime. If the host build needs newer GLIBC symbols (or other unavailable
+  libraries), it rebuilds using the matching Flatpak SDK when installed and checks again.
+  If the SDK is missing, use `flatpak info --show-sdk com.hypixel.HytaleLauncher` to identify it,
+  install that SDK from the appropriate Flatpak remote, then rerun `./install.sh --build`.
+  Aurora does not install the SDK automatically or change persistent Flatpak permissions.
 - **Uninstall:** `./install.sh --uninstall` restores the original SDL library. Installed
   settings are kept in `Client/.aurora/shaderpack`. If the game already replaced SDL during
   an update, uninstall keeps that newer library.

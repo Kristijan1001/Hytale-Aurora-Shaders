@@ -1,0 +1,22 @@
+name: Flatpak ABI regression
+on:
+  push:
+    branches: ['fix/flatpak-runtime-abi']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux-tests:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev python3-pil
+      - run: python3 -m unittest discover -s tools/linux_test -p 'test_install.py'
+      - run: python3 -m unittest discover -s tools/linux_test -p 'test_dlss.py'
+      - run: python3 -m unittest discover -s tools/linux_test -p 'test_flatpak_abi.py'
+      - run: AU_DLSS=0 ./build.sh
