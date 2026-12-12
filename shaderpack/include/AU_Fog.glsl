@@ -134,7 +134,9 @@ float GetBloomFog(float lViewPos, float openness)
     if (IsCameraUnderwater < 0.5) {
         mult = (rainFactor2 * 8.0 + 3.0 * (1.0 - sunFactor)) * GetEyeBrightness() + GetCaveFactor() * (1.0 - openness) * 14.0;
     } else {
-        mult = 14.0;
+        // The haze fades with the water itself: past the visible range only dark water remains,
+        // as in open ocean, instead of a large blue glow. Less light reaches deep water.
+        mult = 14.0 * (1.0 - GetWaterFog(lViewPos)) * (0.3 + 0.7 * GetEyeBrightness());
     }
     mult *= AU_BLOOM_STRENGTH * 8.33333;
     return 1.0 + bloomFog * mult;

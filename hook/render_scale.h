@@ -7,7 +7,8 @@ static int g_renderAppliedScale = 100, g_renderPhysicalWidth, g_renderPhysicalHe
 static int render_requested_scale(void)
 {
 #if AU_HAS_DLSS
-    if (g_setDlssEnabled && g_dlssState >= 0 && g_setRenderScale > 0) return g_setRenderScale;
+    // Shaders paused (Pause key): nothing upscales the frame, so render at the window size.
+    if (g_enabled && g_setDlssEnabled && g_dlssState >= 0 && g_setRenderScale > 0) return g_setRenderScale;
 #endif
     return 100;
 }

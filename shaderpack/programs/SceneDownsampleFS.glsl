@@ -1,7 +1,7 @@
 #version 410 core
 
-// Aurora Shaders for Hytale - scene downsample + bloom input (pre-release).
-// The pre-release client merged BloomSelectFS into this pass. Outputs and the 2x2 fetch follow
+// Aurora Shaders for Hytale - scene downsample + bloom input.
+// Hytale 0.8 merged BloomSelectFS into this pass. Outputs and the 2x2 fetch follow
 // the game's SceneDownsampleFS; the bloom selection is Aurora's BloomSelectFS: the whole
 // (linear) scene blooms, stored as pow(linear / 128, 0.25), which BloomDownsampleBlurFS and
 // PostEffectFS decode.

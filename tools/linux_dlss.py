@@ -35,6 +35,22 @@ def nvidia_candidate():
             nvml.nvmlShutdown()
 
 
+def probe_environment():
+    """The probe's OpenGL context must run on the NVIDIA GPU, as the game's does. With Mesa's EGL
+    vendor installed too, glvnd can hand the probe's display to llvmpipe, whose UUID matches no
+    NVIDIA Vulkan device, so DLSS was reported unsupported. Prefer NVIDIA's vendor for the probe
+    unless the user already chose one."""
+    environment = dict(os.environ)
+    if environment.get("__EGL_VENDOR_LIBRARY_FILENAMES"):
+        return environment
+    for directory in ("/etc/glvnd/egl_vendor.d", "/usr/share/glvnd/egl_vendor.d"):
+        vendors = sorted(Path(directory).glob("*nvidia*.json"))
+        if vendors:
+            environment["__EGL_VENDOR_LIBRARY_FILENAMES"] = str(vendors[0])
+            break
+    return environment
+
+
 def configure():
     mode = os.environ.get("AU_DLSS", "auto")
     if mode == "0":
@@ -59,7 +75,7 @@ def configure():
                             str(ROOT / "hook/aud_dlss.c"), "-o", str(probe), "-ldl"],
                            check=True, capture_output=True, text=True, timeout=120)
             result = subprocess.run([str(probe), str(ROOT / "shaderpack/dlss")],
-                                    capture_output=True, text=True, timeout=60)
+                                    capture_output=True, text=True, timeout=60, env=probe_environment())
             if result.returncode:
                 raise ValueError(result.stdout.strip() or "DLSS capability probe failed")
             print(result.stdout.strip(), flush=True)

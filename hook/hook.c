@@ -189,7 +189,7 @@ GLFN(void, glUniformMatrix2fv, (GLint, GLsizei, GLboolean, const GLfloat *))
 GLFN(void, glUniformMatrix3fv, (GLint, GLsizei, GLboolean, const GLfloat *))
 GLFN(void, glUniformMatrix4fv, (GLint, GLsizei, GLboolean, const GLfloat *))
 
-// Pre-release clients set uniforms with glProgramUniform* (DSA) instead of glUniform*.
+// Hytale 0.8 sets uniforms with glProgramUniform* (DSA) instead of glUniform*.
 GLFN(void, glProgramUniform1f, (GLuint, GLint, GLfloat))
 GLFN(void, glProgramUniform2f, (GLuint, GLint, GLfloat, GLfloat))
 GLFN(void, glProgramUniform3f, (GLuint, GLint, GLfloat, GLfloat, GLfloat))
@@ -3803,7 +3803,10 @@ static RenderUIState render_ui_begin(void)
 {
     RenderUIState state = {0};
 #if AU_HAS_DLSS
-    if (g_renderAppliedScale >= 100 || !g_postPresent) return state;
+    // After DLSS put the world on the window, the UI that follows is drawn at the render scale and
+    // is stretched here. Loading screens draw no world at all, so nothing presents and their UI
+    // would stay in the lower-left corner at the render scale: stretch it too.
+    if (g_renderAppliedScale >= 100 || (!g_postPresent && g_frame - g_dlssPresentedFrame <= 2)) return state;
     GLint framebuffer = -1;
     r_glGetIntegerv(0x8ca6, &framebuffer);
     if (framebuffer != 0) return state;

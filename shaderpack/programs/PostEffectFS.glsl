@@ -208,7 +208,7 @@ uniform vec3 uColorFilter = vec3(1.0);
 #define uColorBrightness uColorBrightnessContrast.x
 #define uColorContrast   uColorBrightnessContrast.y
 
-// pre-release: a single DoF path (DepthOfField_inc.glsl DepthOfField), no DoF versions.
+// Hytale 0.8: a single DoF path (DepthOfField_inc.glsl DepthOfField), no DoF versions.
 uniform sampler2D uDepthTexture;
 
 #if USE_LINEAR_Z
