@@ -2187,6 +2187,19 @@ static int render_physical_size(int *width, int *height)
 #endif
 }
 
+// Scaled frames can arrive before the first intercepted window draw.
+static void dlss_refresh_output(int direct, const GLint *vp)
+{
+    int w, h;
+    if (render_physical_size(&w, &h)) {
+        g_presentW = w;
+        g_presentH = h;
+    } else if (direct) {
+        g_presentW = vp[2];
+        g_presentH = vp[3];
+    }
+}
+
 #include "dlss_sharpen.h"
 #include "dlss_resolve.h"
 
@@ -2209,6 +2222,10 @@ static int framegen_prepare(int width, int height)
     if (!g_setFrameGen || g_temporalFrame != g_frame) return 0;
     HDC (WINAPI *currentDC)(void) = (HDC (WINAPI *)(void))GetProcAddress(g_real, "wglGetCurrentDC");
     HWND window = currentDC ? WindowFromDC(currentDC()) : NULL;
+    // A transient startup or minimized window must not disable FG until the next toggle.
+    int outputWidth, outputHeight;
+    if (!window || IsIconic(window) || !render_physical_size(&outputWidth, &outputHeight) ||
+        !afg_size_ready(width, height, outputWidth, outputHeight)) return 0;
     if (g_framegenState == 0) {
         AudVulkanContext context;
         if (!afg_vulkan_context(&context)) {
@@ -2219,8 +2236,7 @@ static int framegen_prepare(int width, int height)
         g_framegenState = afg_init(logf_, dlss_getproc, directory, window) ? 1 : -1;
         if (g_framegenState < 0) { logf_("framegen: %s", afg_status()); framegen_shutdown(); }
     }
-    int outputWidth, outputHeight;
-    if (g_framegenState != 1 || !render_physical_size(&outputWidth, &outputHeight)) return 0;
+    if (g_framegenState != 1) return 0;
     if (!afg_configure(width, height, outputWidth, outputHeight)) {
         logf_("framegen: %s; falling back to OpenGL", afg_status());
         framegen_shutdown(); g_framegenState = -1;
@@ -2310,11 +2326,7 @@ static void dlss_draw(GLenum mode, GLint first, GLsizei count)
     // At Render Scale 100 PostEffectFS draws straight into the window: render and output size
     // are the same (DLAA) and DLSS runs right after this draw.
     int direct = drawFb == 0;
-    if (direct) {
-        g_presentW = vp[2];
-        g_presentH = vp[3];
-        render_physical_size(&g_presentW, &g_presentH);
-    }
+    dlss_refresh_output(direct, vp);
     int rr = g_setDlssMode == 2 && aud_rr_available();
     int renderWidth = vp[2], renderHeight = vp[3];
     if (renderWidth < 32) renderWidth = 32;

@@ -498,7 +498,7 @@ extern "C" void afg_stop(void)
 
 extern "C" int afg_configure(int width, int height, int outputW, int outputH)
 {
-    if (!device || !setOptions || width < 32 || height < 32 || outputW < 512 || outputH < 512) return 0;
+    if (!device || !setOptions || !afg_size_ready(width, height, outputW, outputH)) return 0;
     if (swapchain && width == renderWidth && height == renderHeight && outputW == outputWidth && outputH == outputHeight) return 1;
     afg_stop();
     if (!SetWindowPos(presentationWindow, HWND_TOP, 0, 0, outputW, outputH, SWP_NOACTIVATE)) return 0;

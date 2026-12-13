@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.5
+
+- DLSS reads the physical window size before configuring scaled frames, including the first frame and after a resize (#26).
+- Windows Frame Generation waits for a usable window during startup or restore. A temporarily undersized window no longer disables it until the next toggle (#31).
+- Fixed a Linux Flatpak startup crash when the host uses a newer glibc than the launcher runtime. The installer checks SDL3 compatibility before replacing the game library, rebuilds with the matching Flatpak SDK if needed, and checks again (#34).
+
 ## 1.5.4
 
 - Open the new **Performance Overlay** tab to see FPS, 1% and 0.1% lows, average and worst frame times, hardware usage, render resolution and an estimate of what limits performance.

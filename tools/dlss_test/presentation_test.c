@@ -175,6 +175,15 @@ int wmain(int count, wchar_t **arguments)
     HGLRC (WINAPI *createContext)(HDC) = (void *)GetProcAddress(g_real, "wglCreateContext");
     BOOL (WINAPI *makeCurrent)(HDC, HGLRC) = (void *)GetProcAddress(g_real, "wglMakeCurrent");
     HGLRC context = createContext(dc); assert(context && makeCurrent(dc, context));
+    GLint scaledViewport[] = {0, 0, 8, 8};
+    dlss_refresh_output(0, scaledViewport);
+    assert(g_presentW == 16 && g_presentH == 16);
+    assert(SetWindowPos(window, NULL, 0, 0, 32, 24, SWP_NOMOVE | SWP_NOZORDER));
+    dlss_refresh_output(0, scaledViewport);
+    assert(g_presentW == 32 && g_presentH == 24);
+    assert(SetWindowPos(window, NULL, 0, 0, 16, 16, SWP_NOMOVE | SWP_NOZORDER));
+    dlss_refresh_output(1, scaledViewport);
+    assert(g_presentW == 16 && g_presentH == 16);
     r_glGetIntegerv = (void *)GetProcAddress(g_real, "glGetIntegerv"); r_glBindTexture = (void *)GetProcAddress(g_real, "glBindTexture");
     r_glDrawArrays = (void *)GetProcAddress(g_real, "glDrawArrays");
 #define TEST_GL(name) r_##name = (void *)real_wglGetProcAddress(#name); assert(r_##name)

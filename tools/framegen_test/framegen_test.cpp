@@ -77,7 +77,10 @@ static DWORD WINAPI window_owner(void *)
 
 int wmain(int argc, wchar_t **argv)
 {
+    SetProcessDPIAware();
     if (argc < 2 || argc > 4) { puts("Usage: framegen_test.exe <shaderpack\\streamline> [generated frames: 1..5] [DLSS runtime directory]"); return 2; }
+    if (afg_size_ready(640, 360, 1280, 511) || afg_size_ready(31, 360, 1280, 720) ||
+        !afg_size_ready(640, 360, 1280, 720)) return 1;
     int generatedFrames = argc >= 3 ? _wtoi(argv[2]) : 1;
     if (generatedFrames < 1 || generatedFrames > 5) return 2;
 #ifdef AFG_TEST_WINDOW_THREAD
@@ -117,7 +120,9 @@ int wmain(int argc, wchar_t **argv)
     if (superResolution) aud_shutdown();
 #endif
     HWND previousForeground = GetForegroundWindow();
-    ShowWindow(window, SW_SHOW);
+    // Allow the pixel probe to run on an unobstructed secondary display.
+    const wchar_t *left = _wgetenv(L"AFG_TEST_X"), *top = _wgetenv(L"AFG_TEST_Y");
+    SetWindowPos(window, HWND_TOP, left ? _wtoi(left) : 0, top ? _wtoi(top) : 0, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
     DWORD foregroundThread = GetWindowThreadProcessId(previousForeground, nullptr);
     DWORD currentThread = GetCurrentThreadId();
     if (foregroundThread != currentThread) AttachThreadInput(currentThread, foregroundThread, TRUE);
@@ -201,8 +206,10 @@ int wmain(int argc, wchar_t **argv)
     }
     bool generated = totalPresented >= realFrames * 3 / 2;
     log_message("%s: %u actual presents for %u rendered frames", generated ? "PASS" : "FAIL", totalPresented, realFrames);
-    POINT sample{testWidth / 2, testHeight / 2};
+    // The moving rectangle crosses the center at 720p. Sample above its path.
+    POINT sample{testWidth / 2, 80};
     ClientToScreen(window, &sample);
+    log_message("Sample on test window: %d", GetAncestor(WindowFromPoint(sample), GA_ROOT) == window);
     HDC screen = GetDC(nullptr);
     COLORREF displayed = GetPixel(screen, sample.x, sample.y);
     ReleaseDC(nullptr, screen);
