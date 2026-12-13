@@ -9,6 +9,7 @@ shaderpack/shot.bmp
 shaderpack/_shot
 shaderpack/presets/*
 !shaderpack/presets/default.glsl
+!shaderpack/presets/old-default.glsl
 shaderpack/errors/
 shaderpack/dump/
 shaderpack/programs/_*

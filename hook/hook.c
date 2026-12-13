@@ -1198,6 +1198,8 @@ static double g_setDlssRRPreset = 0;
 static double g_setDlssSharpness = 0.2;
 static int g_setRenderScale, g_setDlssEnabled;
 static int g_setFrameGen;
+static int g_setPerfOverlay;           // AU_PERF_OVERLAY: 0 off, 1 frame rate, 2 detailed
+static int g_setPerfOverlayPos;        // AU_PERF_OVERLAY_POS: 0 top left, 1 top right, 2 bottom left, 3 bottom right
 static int g_setVoxelColors;
 static int g_temporalFrame = -1, g_temporalValid;
 static float g_temporalScene[152], g_temporalPreviousScene[152];
@@ -2888,6 +2890,8 @@ static void settings_load(void)
     g_setDlssEnabled = settings_num(txt, "AU_DLSS", 0) > 0.5;
     int previousFrameGen = g_setFrameGen;
     g_setFrameGen = (int)settings_num(txt, "AU_DLSS_FRAMEGEN", 0);
+    g_setPerfOverlay = (int)settings_num(txt, "AU_PERF_OVERLAY", 0);
+    g_setPerfOverlayPos = (int)settings_num(txt, "AU_PERF_OVERLAY_POS", 0) & 3;
     if (g_setFrameGen < 0 || g_setFrameGen > 5) g_setFrameGen = 0;
 #if AU_HAS_FRAMEGEN
     if (!previousFrameGen && g_setFrameGen && g_framegenState < 0) g_framegenState = 0;
@@ -3059,7 +3063,7 @@ static DWORD WINAPI watcher_thread(LPVOID arg)
 // edits their values in include/AU_Settings.glsl, which the file watcher then hot-reloads.
 // Drawn as an overlay at SwapBuffers, after the game's own UI.
 
-#define MENU_MAX 256
+#define MENU_MAX 320   // options, tabs and up to 16 saved profiles, with room to grow
 #define MENU_TAB_MAX 24
 #define MENU_SETTINGS "include\\AU_Settings.glsl"
 enum { MO_HEADER, MO_BOOL, MO_ENUM, MO_RANGE, MO_PACK, MO_INFO, MO_ACTION, MO_INTERNAL, MO_SECTION, MO_PROFILE, MO_KEY };
@@ -3191,6 +3195,8 @@ static double now_sec(void)
     return (double)t.QuadPart / (double)g_freq.QuadPart;
 }
 
+static void perf_text(const char *define, wchar_t *out, int cap);   // perf_stats.h
+
 static char *menu_trim(char *s)
 {
     while (*s == ' ' || *s == '\t') s++;
@@ -3289,6 +3295,12 @@ static void menu_load(void)
         }
         if (!strcmp(kind, "action")) {
             m->kind = MO_ACTION;
+            m->present = 1;
+            g_nMo++;
+            continue;
+        }
+        if (!strcmp(kind, "section")) {
+            m->kind = MO_SECTION;
             m->present = 1;
             g_nMo++;
             continue;
@@ -3408,6 +3420,10 @@ static void display_value(const MenuOpt *m, wchar_t *out, int cap)
         return;
     }
     if (m->kind == MO_INFO) {
+        if (!strncmp(m->define, "!PERF_", 6)) {
+            perf_text(m->define, out, cap);
+            return;
+        }
         if (!strcmp(m->define, "!TAA_INFO")) {
             _snwprintf(out, cap, L"Disable Hytale TAA");
             out[cap - 1] = 0;
@@ -3799,6 +3815,8 @@ static int menu_edit_mode(int foreground, SHORT altState)
 #include "menu_sdl.h"
 #endif
 
+#include "perf_stats.h"
+
 static RenderUIState render_ui_begin(void)
 {
     RenderUIState state = {0};
@@ -4074,42 +4092,15 @@ static void menu_round(HDC dc, int left, int top, int right, int bottom, int rad
 #include "linux_panel.h"
 #endif
 
-static void menu_render(int screenWidth, int screenHeight)
+// The overlay surface at width x height UI pixels (its texture is twice that) with the menu fonts for
+// `scale`. Shared by the menu and the performance overlay. NULL when it cannot be created.
+#ifdef _WIN32
+typedef HDC MenuDC;
+#else
+typedef cairo_t *MenuDC;
+#endif
+static MenuDC menu_surface(int width, int height, double scale)
 {
-    double scale = screenHeight / 1080.0;
-    if (scale < 0.85) scale = 0.85;
-    if (scale > 2.0) scale = 2.0;
-    MenuLayout *layout = &g_menuLayout;
-    layout->pad = (int)(12 * scale);
-    layout->width = (int)(540 * scale);
-    if (layout->width > screenWidth - layout->pad * 2) layout->width = screenWidth - layout->pad * 2;
-    layout->height = (int)(640 * scale);
-    if (layout->height > screenHeight - layout->pad * 2) layout->height = screenHeight - layout->pad * 2;
-    layout->footerButtonTop = layout->height - (int)(31 * scale);
-    layout->footerButtonBottom = layout->height - (int)(7 * scale);
-    layout->rail = (int)(148 * scale);
-    layout->title = (int)(60 * scale);
-    layout->footer = (int)(104 * scale);
-    layout->row = (int)(58 * scale);
-    if (g_menuTab < g_menuTabCount && !wcscmp(g_menuTabs[g_menuTab].label, L"Profiles") && !*g_menuSearch)
-        layout->row = (int)(38 * scale);
-    layout->contentTop = layout->title + (int)(88 * scale);
-    layout->rows = (layout->height - layout->footer - layout->contentTop) / layout->row;
-    if (layout->rows < 1) layout->rows = 1;
-    layout->controlX = layout->rail + layout->pad;
-    layout->x = layout->pad;
-    layout->y = (screenHeight - layout->height) / 2;
-    int selected = menu_visible_index(g_moSel);
-    if (selected >= 0) {
-        if (selected < g_moTop) g_moTop = selected;
-        if (selected >= g_moTop + layout->rows) g_moTop = selected - layout->rows + 1;
-    }
-    int maximum = g_menuVisibleCount - layout->rows;
-    if (maximum < 0) maximum = 0;
-    if (g_moTop > maximum) g_moTop = maximum;
-    if (g_moTop < 0) g_moTop = 0;
-    int width = layout->width, height = layout->height, pad = layout->pad;
-    if (width <= 0 || height <= 0) return;
 #ifdef _WIN32
     if (!g_ovDC) g_ovDC = CreateCompatibleDC(NULL);
     if (width != g_ovW || height != g_ovH || !g_ovBmp) {
@@ -4127,7 +4118,7 @@ static void menu_render(int screenWidth, int screenHeight)
         bitmap.bmiHeader.biBitCount = 32;
         bitmap.bmiHeader.biCompression = BI_RGB;
         g_ovBmp = CreateDIBSection(g_ovDC, &bitmap, DIB_RGB_COLORS, (void **)&g_ovBits, NULL, 0);
-        if (!g_ovBmp) { g_ovBits = NULL; return; }
+        if (!g_ovBmp) { g_ovBits = NULL; return NULL; }
         HGDIOBJ previousBitmap = SelectObject(g_ovDC, g_ovBmp);
         if (!baseBitmap) baseBitmap = (HBITMAP)previousBitmap;
         g_ovW = width;
@@ -4147,10 +4138,10 @@ static void menu_render(int screenWidth, int screenHeight)
         g_fSmall = menu_font((int)(14 * scale), FW_NORMAL);
         g_fPx = fontPixels;
     }
-    HDC dc = g_ovDC;
-    SetBkMode(dc, TRANSPARENT);
+    SetBkMode(g_ovDC, TRANSPARENT);
+    return g_ovDC;
 #else
-    if (!linux_panel_resize(width, height)) return;
+    if (!linux_panel_resize(width, height)) return NULL;
     cairo_identity_matrix(g_ovDC);
     cairo_scale(g_ovDC, 2.0, 2.0);
     g_ovTexW = width * 2;
@@ -4158,8 +4149,72 @@ static void menu_render(int screenWidth, int screenHeight)
     g_fText = (LinuxFont){17 * scale, 0};
     g_fBold = (LinuxFont){17 * scale, 1};
     g_fSmall = (LinuxFont){14 * scale, 0};
-    cairo_t *dc = g_ovDC;
+    return g_ovDC;
 #endif
+}
+
+// Alpha for the finished surface: `alpha` everywhere, rounded corners of `radius` texture pixels.
+static void menu_surface_alpha(int alpha, int radius)
+{
+    int width = g_ovTexW, height = g_ovTexH;
+    for (int pixel = 0; pixel < width * height; pixel++) g_ovBits[pixel * 4 + 3] = (unsigned char)alpha;
+    for (int pixelY = 0; pixelY < radius; pixelY++)
+        for (int pixelX = 0; pixelX < radius; pixelX++) {
+            int cornerX = radius - pixelX, cornerY = radius - pixelY;
+            float value = (float)alpha;
+            float distance = sqrtf((float)(cornerX * cornerX + cornerY * cornerY));
+            value = distance >= radius ? 0.0f : (distance > radius - 1 ? value * (radius - distance) : value);
+            g_ovBits[(pixelY * width + pixelX) * 4 + 3] = (unsigned char)value;
+            g_ovBits[(pixelY * width + width - pixelX - 1) * 4 + 3] = (unsigned char)value;
+            g_ovBits[((height - pixelY - 1) * width + pixelX) * 4 + 3] = (unsigned char)value;
+            g_ovBits[((height - pixelY - 1) * width + width - pixelX - 1) * 4 + 3] = (unsigned char)value;
+        }
+}
+
+static void menu_render(int screenWidth, int screenHeight)
+{
+    double scale = screenHeight / 1080.0;
+    if (scale < 0.85) scale = 0.85;
+    if (scale > 2.0) scale = 2.0;
+    MenuLayout *layout = &g_menuLayout;
+    layout->pad = (int)(12 * scale);
+    layout->width = (int)(570 * scale);
+    if (layout->width > screenWidth - layout->pad * 2) layout->width = screenWidth - layout->pad * 2;
+    layout->height = (int)(640 * scale);
+    if (layout->height > screenHeight - layout->pad * 2) layout->height = screenHeight - layout->pad * 2;
+    layout->footerButtonTop = layout->height - (int)(31 * scale);
+    layout->footerButtonBottom = layout->height - (int)(7 * scale);
+    layout->rail = (int)(178 * scale);
+    layout->title = (int)(60 * scale);
+    layout->footer = (int)(104 * scale);
+    layout->row = (int)(58 * scale);
+    if (g_menuTab < g_menuTabCount && !wcscmp(g_menuTabs[g_menuTab].label, L"Profiles") && !*g_menuSearch)
+        layout->row = (int)(38 * scale);
+    layout->contentTop = layout->title + (int)(88 * scale);
+    int perfTab = !*g_menuSearch && g_menuTab < g_menuTabCount && !wcscmp(g_menuTabs[g_menuTab].label, L"Performance Overlay");
+    if (perfTab) {
+        layout->width = (int)fmin(screenWidth - 2 * layout->pad, 650 * scale);
+        layout->row = (layout->height - layout->footer - layout->contentTop) / 11;
+        if (layout->row < 1) layout->row = 1;
+    }
+    layout->rows = (layout->height - layout->footer - layout->contentTop) / layout->row;
+    if (layout->rows < 1) layout->rows = 1;
+    layout->controlX = layout->rail + layout->pad;
+    layout->x = layout->pad;
+    layout->y = (screenHeight - layout->height) / 2;
+    int selected = menu_visible_index(g_moSel);
+    if (selected >= 0) {
+        if (selected < g_moTop) g_moTop = selected;
+        if (selected >= g_moTop + layout->rows) g_moTop = selected - layout->rows + 1;
+    }
+    int maximum = g_menuVisibleCount - layout->rows;
+    if (maximum < 0) maximum = 0;
+    if (g_moTop > maximum) g_moTop = maximum;
+    if (g_moTop < 0) g_moTop = 0;
+    int width = layout->width, height = layout->height, pad = layout->pad;
+    if (width <= 0 || height <= 0) return;
+    MenuDC dc = menu_surface(width, height, scale);
+    if (!dc) return;
     menu_fill(dc, 0, 0, width, height, RGB(13, 20, 29));
     menu_fill(dc, 0, layout->title, layout->rail, height - layout->footer, RGB(10, 16, 24));
     for (int stripe = 0; stripe < layout->title; stripe++)
@@ -4216,6 +4271,15 @@ static void menu_render(int screenWidth, int screenHeight)
         MenuOpt *option = &g_mo[optionIndex];
         int top = layout->contentTop + row * layout->row;
         int active = optionIndex == g_moSel;
+        if (perfTab && option->kind == MO_INFO) {
+            wchar_t reading[160];
+            perf_text(option->define, reading, 160);
+            int split = contentLeft + (int)(138 * scale);
+            if (row % 2 == 0) menu_fill(dc, contentLeft, top, contentRight, top + layout->row, RGB(20, 30, 42));
+            menu_text(dc, option->label, contentLeft + pad, top, split, top + layout->row, g_fSmall, RGB(160, 189, 206), DT_LEFT);
+            menu_text(dc, reading, split, top, contentRight - pad, top + layout->row, g_fSmall, RGB(158, 243, 221), DT_RIGHT);
+            continue;
+        }
         if (option->kind == MO_ACTION && !strncmp(option->define, "!PROFILE_", 9)) {
             wchar_t actionLabel[96];
             if (!strcmp(option->define, "!PROFILE_SAVE")) _snwprintf(actionLabel, 96, L"%ls", g_menuPresetNaming ? L"Save name" : L"Save current settings as...");
@@ -4376,21 +4440,7 @@ static void menu_render(int screenWidth, int screenHeight)
 #else
     cairo_surface_flush(g_ovBmp);
 #endif
-    width = g_ovTexW;
-    height = g_ovTexH;
-    int radius = (int)(24 * scale);
-    for (int pixel = 0; pixel < width * height; pixel++) g_ovBits[pixel * 4 + 3] = 248;
-    for (int pixelY = 0; pixelY < radius; pixelY++)
-        for (int pixelX = 0; pixelX < radius; pixelX++) {
-            int cornerX = radius - pixelX, cornerY = radius - pixelY;
-            float alpha = 248.0f;
-            float distance = sqrtf((float)(cornerX * cornerX + cornerY * cornerY));
-            alpha = distance >= radius ? 0.0f : (distance > radius - 1 ? alpha * (radius - distance) : alpha);
-            g_ovBits[(pixelY * width + pixelX) * 4 + 3] = (unsigned char)alpha;
-            g_ovBits[(pixelY * width + width - pixelX - 1) * 4 + 3] = (unsigned char)alpha;
-            g_ovBits[((height - pixelY - 1) * width + pixelX) * 4 + 3] = (unsigned char)alpha;
-            g_ovBits[((height - pixelY - 1) * width + width - pixelX - 1) * 4 + 3] = (unsigned char)alpha;
-        }
+    menu_surface_alpha(248, (int)(24 * scale));
 }
 
 // ---- Overlay draw (GL) ----
@@ -4628,6 +4678,81 @@ static void menu_draw(int sw, int sh)
     for (int i = 0; i < 7; i++) { if (capOn[i]) ov.Enable(caps[i]); else ov.Disable(caps[i]); }
 }
 
+// ---- Performance overlay (its own menu tab) ----
+// A small panel in a corner of the screen while the menu is closed. It shares the menu's surface, so
+// whichever of the two is shown is redrawn when the other was on it.
+
+static int g_ovContent;          // what the overlay surface holds: 0 nothing, 1 menu, 2 performance overlay
+static LONG g_ovPerfVersion = -1;
+
+static void hud_render(int screenWidth, int screenHeight)
+{
+    static const char *rows[] = {"!PERF_FPS", "!PERF_LOWS", "!PERF_FRAMETIME", "!PERF_GPU", "!PERF_VRAM",
+                                 "!PERF_CPU", "!PERF_RAM", "!PERF_RENDER", "!PERF_LIMIT"};
+    static const wchar_t *labels[] = {L"FPS", L"1% / 0.1% low", L"Frame time", L"GPU", L"VRAM",
+                                      L"CPU", L"RAM", L"Render", L"Limited by"};
+    double scale = screenHeight / 1080.0;
+    if (scale < 0.85) scale = 0.85;
+    if (scale > 2.0) scale = 2.0;
+    int count = g_setPerfOverlay >= 2 ? 9 : 2;
+    int pad = (int)(10 * scale), line = (int)(22 * scale), labelWidth = (int)(105 * scale);
+    int width = (int)((g_setPerfOverlay >= 2 ? 500 : 290) * scale), height = pad * 2 + line * count;
+    if (width > screenWidth - pad * 2) width = screenWidth - pad * 2;
+    if (width <= 0 || height <= 0 || height > screenHeight) return;
+    MenuDC dc = menu_surface(width, height, scale);
+    if (!dc) return;
+    menu_fill(dc, 0, 0, width, height, RGB(13, 20, 29));
+    for (int row = 0; row < count; row++) {
+        int top = pad + row * line;
+        wchar_t value[160];
+        perf_text(rows[row], value, 160);
+        menu_text(dc, labels[row], pad, top, pad + labelWidth, top + line, g_fSmall, RGB(129, 153, 174), DT_LEFT);
+        menu_text(dc, value, pad + labelWidth, top, width - pad, top + line, row == 0 ? g_fBold : g_fSmall,
+                  row == 0 ? RGB(158, 243, 221) : RGB(220, 236, 247), DT_LEFT);
+    }
+#ifdef _WIN32
+    GdiFlush();
+#else
+    cairo_surface_flush(g_ovBmp);
+#endif
+    menu_surface_alpha(210, (int)(16 * scale));
+    // Corner (AU_PERF_OVERLAY_POS), clear of the game's compass at the top and its hotbar hints at the bottom.
+    int margin = (int)(12 * scale);
+    g_menuLayout.x = (g_setPerfOverlayPos & 1) ? screenWidth - width - margin : margin;
+    g_menuLayout.y = (g_setPerfOverlayPos & 2) ? screenHeight - height - (int)(140 * scale) : (int)(48 * scale);
+}
+
+// Per presented frame, with the GL context current: draws the menu or the performance overlay.
+static void overlay_frame(int sw, int sh)
+{
+    if (g_menuOpen) {
+        if (*g_menuSearch || (g_menuTab < g_menuTabCount && !wcscmp(g_menuTabs[g_menuTab].label, L"Performance Overlay"))) {
+            perf_want();
+            if (g_perfVersion != g_ovPerfVersion) { g_ovPerfVersion = g_perfVersion; g_menuDirty = 1; }
+        }
+        if (g_ovContent != 1) g_menuDirty = 1;
+        if (g_menuDirty || sh != g_ovScreenH || sw != g_ovScreenW) {
+            menu_render(sw, sh);
+            g_ovScreenH = sh;
+            g_ovScreenW = sw;
+            g_ovUpload = 1;
+            g_menuDirty = 0;
+            g_ovContent = 1;
+        }
+    } else if (g_setPerfOverlay > 0) {
+        perf_want();
+        if (g_ovContent != 2 || g_perfVersion != g_ovPerfVersion || sh != g_ovScreenH || sw != g_ovScreenW) {
+            g_ovPerfVersion = g_perfVersion;
+            hud_render(sw, sh);
+            g_ovScreenH = sh;
+            g_ovScreenW = sw;
+            g_ovUpload = 1;
+            g_ovContent = 2;
+        }
+    } else return;
+    if (g_ovBits) menu_draw(sw, sh);
+}
+
 #ifdef _WIN32
 static void menu_frame(HDC hdc)
 {
@@ -4641,20 +4766,13 @@ static void menu_frame(HDC hdc)
             logf_("menu: game window %p, menu hotkey 0x%x", (void *)w, (unsigned)g_menuHotkey);
         }
     }
-    if (!g_menuOpen || !g_gameHwnd) return;
+    if (!g_gameHwnd || (!g_menuOpen && g_setPerfOverlay <= 0)) return;
     RECT rc;
     GetClientRect(g_gameHwnd, &rc);
     int sw = rc.right - rc.left, sh = rc.bottom - rc.top;
     if (sw <= 0 || sh <= 0 || !ov_init()) return;
     EnterCriticalSection(&g_menuLock);
-    if (g_menuDirty || sh != g_ovScreenH || sw != g_ovScreenW) {
-        menu_render(sw, sh);
-        g_ovScreenH = sh;
-        g_ovScreenW = sw;
-        g_ovUpload = 1;
-        g_menuDirty = 0;
-    }
-    if (g_ovBits) menu_draw(sw, sh);
+    overlay_frame(sw, sh);
     LeaveCriticalSection(&g_menuLock);
 }
 
@@ -4663,6 +4781,7 @@ static PFN_wglSwapBuffers r_wglSwapBuffers;
 
 __declspec(dllexport) BOOL WINAPI wglSwapBuffers(HDC hdc)
 {
+    perf_frame();
     g_postPresent = 0;
     menu_frame(hdc);
     int generated = framegen_swap();

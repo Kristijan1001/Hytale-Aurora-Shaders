@@ -279,6 +279,7 @@ static void outdoor_lighting_integration_test(void)
 #include "lightfog.h"
 #include "reload.h"
 #include "lavalights.h"
+#include "local_receiver.h"
 
 static void cloud_shadow_test(void)
 {
@@ -393,7 +394,7 @@ static void biome_atmosphere_test(void)
             "vec4 mood=vec4(0);float viewerDensity=1;"
             "if(testCase>=8){FogParams=vec4(0);position=testCase==8?vec3(100,0,0):vec3(0,100,0);mood=vec4(.1,.7,0,0);viewerDensity=.01;}"
             "\n#if AU_BIOME_ATMOSPHERE\n"
-            "vec4 fog=computeFog(position,CameraPosition,SunPositionWS,FogTopColor.rgb,FogFrontColor.rgb,FogBackColor.rgb,FogParams,mood,viewerDensity,vec2(.5),testNoise,1);"
+            "vec4 fog=computeFog(position,CameraPosition,SunPositionWS,FogTopColor.rgb,FogFrontColor.rgb,FogBackColor.rgb,FogParams,mood,viewerDensity,testNoise,1);"
             "amount=AU_ApplyBiomeFog(colour,fog);"
             "\n#else\nDoAUFog(colour,position,.5,1);\n#endif\n}outColor=vec4(colour,amount);}");
         GLuint program = test_program(source.p); free(source.p);
@@ -1390,6 +1391,7 @@ int wmain(int count, wchar_t **arguments)
     assert(ov_init()); readPixels = (void *)GetProcAddress(g_real, "glReadPixels"); getError = (void *)GetProcAddress(g_real, "glGetError");
     generateFramebuffer = (void *)real_wglGetProcAddress("glGenFramebuffers"); bindFramebuffer = (void *)real_wglGetProcAddress("glBindFramebuffer");
     attachTexture = (void *)real_wglGetProcAddress("glFramebufferTexture2D");
+    if (getenv("AU_RECEIVER_TEST_ONLY")) { local_receiver_test(); return 0; }
     if (getenv("AU_SKY_PREVIEW_ONLY")) { sky_preview_test(); return 0; }   // fast iteration on sky effects
     reload_test();
     surface_polish_test();
@@ -1413,6 +1415,7 @@ int wmain(int count, wchar_t **arguments)
     local_light_test(1);
     local_light_test(0);
     lava_light_budget_test();
+    local_receiver_test();
     emitter_capture_test(0);
     emitter_capture_test(1);
     emitter_pressure_test();

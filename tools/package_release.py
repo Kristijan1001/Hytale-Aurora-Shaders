@@ -10,16 +10,20 @@ def package(stage, destination):
     for path in files:
         relative = path.relative_to(stage)
         if (path.is_symlink() or forbidden.intersection(relative.parts)
-                or "presets" in relative.parts and relative.as_posix() != "shaderpack/presets/default.glsl"):
+                or "presets" in relative.parts and relative.as_posix() not in {
+                    "shaderpack/presets/default.glsl", "shaderpack/presets/old-default.glsl"}):
             raise ValueError(f"Private/generated path in release: {relative}")
         if path.name in {"install.config", "hook.log", "shot.bmp", "materials.txt", "emitters.txt", "emitters.json", "index.txt", "sss-masks.bin"}:
             raise ValueError(f"Private/generated file in release: {relative}")
         if path.suffix == ".sh" and b"\r" in path.read_bytes():
             raise ValueError(f"Linux script contains Windows line endings: {relative}")
     defaults = (stage / "shaderpack/include/AU_Settings.glsl").read_text(encoding="utf-8-sig")
-    if not (stage / "shaderpack/presets/default.glsl").is_file():
-        raise ValueError("Missing frozen Default profile")
-    for name, expected in {"AU_PRESET": 2, "AU_DLSS": 0, "AU_GI_DENOISER": 1, "AU_PATH_TRACING": 0}.items():
+    for frozen in ("default.glsl", "old-default.glsl"):
+        if not (stage / "shaderpack/presets" / frozen).is_file():
+            raise ValueError(f"Missing frozen profile: {frozen}")
+    # The shipped Default (since 1.5.4): the RTX look with DLSS and NVIDIA RR, which turn
+    # themselves off where unsupported. Path tracing always ships off.
+    for name, expected in {"AU_PRESET": 2, "AU_DLSS": 1, "AU_GI_DENOISER": 2, "AU_PATH_TRACING": 0}.items():
         match = re.search(rf"^#define\s+{name}\s+(\d+)\b", defaults, re.MULTILINE)
         if not match or int(match[1]) != expected:
             raise ValueError(f"Unexpected shipped default: {name}")

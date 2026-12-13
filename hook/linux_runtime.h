@@ -296,6 +296,7 @@ __declspec(dllexport) PROC SDL_GL_GetProcAddress(const char *name)
 __declspec(dllexport) bool SDL_GL_SwapWindow(void *window)
 {
     pthread_once(&linux_init_once, linux_init);
+    perf_frame();
     g_postPresent = 0;
     linux_menu_init();
     lm_window = window;
@@ -306,13 +307,8 @@ __declspec(dllexport) bool SDL_GL_SwapWindow(void *window)
     linux_input(window);
     linux_menu_sync();
     int sw = 0, sh = 0;
-    if (g_menuOpen && linux_sdl_size && linux_sdl_size(window, &sw, &sh) && sw > 0 && sh > 0 && ov_init()) {
-        if (g_menuDirty || sh != g_ovScreenH || sw != g_ovScreenW) {
-            menu_render(sw, sh);
-            g_ovScreenH = sh; g_ovScreenW = sw; g_ovUpload = 1; g_menuDirty = 0;
-        }
-        if (g_ovBits) menu_draw(sw, sh);
-    }
+    if ((g_menuOpen || g_setPerfOverlay > 0) && linux_sdl_size && linux_sdl_size(window, &sw, &sh) && sw > 0 && sh > 0 && ov_init())
+        overlay_frame(sw, sh);
     g_frame++; // as wglSwapBuffers does: temporal history and uHookFrame advance per presented frame
     return linux_sdl_swap ? linux_sdl_swap(window) : false;
 }

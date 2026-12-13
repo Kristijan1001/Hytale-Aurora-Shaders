@@ -3,6 +3,7 @@
 #define AU_USER_PROFILES 16
 #define AU_BUILTIN_PROFILES 12
 #define AU_DEFAULT_PROFILE (-2)
+#define AU_OLD_DEFAULT_PROFILE (-3)
 
 static int g_menuProfileDelete = -1;
 static double g_menuProfileDeleteArmedAt, g_menuProfileDeleteUntil;
@@ -37,7 +38,9 @@ static void menu_profiles_load(MenuOpt *option)
     int tab = option->tab;
     g_menuTabs[tab].count--;
     menu_profile_row(tab, MO_PROFILE, AU_DEFAULT_PROFILE, L"Default",
-        L"Restores the saved original defaults. This baseline is separate from the quality presets. Click or press Right to apply.");
+        L"Restores the shipped defaults: the full RTX look with DLSS Quality+ at 77% and NVIDIA RR where supported (DLSS turns itself off on other GPUs). Click or press Right to apply.");
+    menu_profile_row(tab, MO_PROFILE, AU_OLD_DEFAULT_PROFILE, L"Old Default",
+        L"The Default before 1.5.4: lighter RTX settings, DLSS off and the Original denoiser. Click or press Right to apply.");
     for (int family = 0; family < 2; family++) {
         menu_profile_row(tab, MO_SECTION, family, family == 0 ? L"RTX presets" : L"Non-RTX presets", L"");
         for (int tier = 0; tier < 6; tier++)
@@ -90,7 +93,8 @@ static void menu_profile_builtin(int selected)
     int rtx = selected < 6;
     for (int index = 0; index < g_nMo; index++) {
         MenuOpt *entry = &g_mo[index];
-        if (entry->present && !strncmp(entry->define, "AU_", 3) && strcmp(entry->define, "AU_MENU_KEY")) entry->value = entry->def;
+        if (entry->present && !strncmp(entry->define, "AU_", 3) && strcmp(entry->define, "AU_MENU_KEY")
+            && strncmp(entry->define, "AU_PERF_OVERLAY", 15)) entry->value = entry->def;
     }
     menu_profile_set("AU_PRESET", rtx ? 2 : 1);
     menu_profile_set("AU_DLSS", rtx && AU_HAS_DLSS);
@@ -146,9 +150,10 @@ static void menu_profile_apply(void)
     MenuOpt *profile = menu_profile_find(selected);
     if (!profile) return;
     char *saved = NULL;
-    if (selected == AU_DEFAULT_PROFILE || selected >= AU_BUILTIN_PROFILES) {
+    if (selected == AU_DEFAULT_PROFILE || selected == AU_OLD_DEFAULT_PROFILE || selected >= AU_BUILTIN_PROFILES) {
         char relative[64];
         if (selected == AU_DEFAULT_PROFILE) snprintf(relative, sizeof relative, "presets/default.glsl");
+        else if (selected == AU_OLD_DEFAULT_PROFILE) snprintf(relative, sizeof relative, "presets/old-default.glsl");
         else snprintf(relative, sizeof relative, "presets/preset-%02d.glsl", selected - AU_BUILTIN_PROFILES);
         saved = read_file(relative, NULL);
         if (!saved) {
@@ -159,7 +164,8 @@ static void menu_profile_apply(void)
     if (!saved) menu_profile_builtin(selected);
     for (int index = 0; saved && index < g_nMo; index++) {
         MenuOpt *option = &g_mo[index];
-        if (!option->present || strncmp(option->define, "AU_", 3) || !strcmp(option->define, "AU_MENU_KEY")) continue;
+        if (!option->present || strncmp(option->define, "AU_", 3) || !strcmp(option->define, "AU_MENU_KEY")
+            || !strncmp(option->define, "AU_PERF_OVERLAY", 15)) continue;   // personal: profiles keep them
         char *end = NULL;
         char *token = find_define_value(saved, option->define, &end);
         if (!token) {

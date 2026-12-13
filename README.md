@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/55316aae-4729-4537-8840-b3e5d5a30a6e
 
 # Aurora Shaders for Hytale
 
-[Download 1.5.3](../../releases/tag/v1.5.3) · [Changelog](CHANGELOG.md)
+[Download 1.5.4](../../releases/tag/v1.5.4) · [Changelog](CHANGELOG.md)
 
 A shader pack for Hytale: soft sun shadows, volumetric clouds, light shafts through trees and
 caves, reflective water, ray-traced bounce light and ambient occlusion, rain puddles, rainbows,
@@ -188,6 +188,8 @@ These keyboard shortcuts do not require Alt or Ctrl:
 | **Escape** | Close the menu. |
 | **Pause** | Shaders off / on, for quick comparisons. |
 
+Open **Performance Overlay** to see rendered FPS, 10-second average, 1% and 0.1% lows, frame times, CPU and GPU load, memory and resolution. Choose **Frame rate** or **Detailed** and a corner to keep readings visible during play. The overlay starts off. Profiles preserve both choices. Hardware readings depend on driver support. Frame Generation output and the limiting factor are estimates.
+
 Changes apply instantly; default values and slider markers are yellow, including On/Off switches.
 Click the search box while holding the mouse modifier to search by setting label or define; Backspace edits
 the search text only. Tab, Enter and Space do not navigate or change settings.
@@ -212,7 +214,8 @@ blinking, or entirely steady glow. None of these choices disables the base colou
 ### Profiles
 
 Open **Profiles** and click an entry, or highlight it with the arrow keys and press Right.
-**Default** restores the saved original defaults, kept separately from the quality presets.
+**Default** uses enhanced lighting, water and atmosphere with DLSS at 77% and Ray Reconstruction on supported hardware. **Old Default** restores the lighter 1.5.3 settings with DLSS off.
+
 **RTX** and **Non-RTX** each offer **Lowest, Low, Medium, High, Highest and Ultra**.
 Higher levels increase shadow, cloud, reflection and lighting quality. The old Preset selector
 is replaced by this list; the shipped configuration still uses the RTX feature set.
@@ -280,7 +283,7 @@ detail & shading, add no passes or history buffers, and leave biome atmosphere i
 | **Sky lighting** | **Classic** or **Sky-derived**: walls and undersides lit by the sky actually drawn, warmer toward a sunset, with light bounced off the ground. [Details](docs/clouds-and-sky.md#sky-lighting). |
 | **Ambient occlusion method** | Hytale's SSAO or **GTAO**: occlusion from the real geometry around each pixel, and sky light from the directions the sky is open. [Details](docs/surfaces-and-water.md#ambient-occlusion). |
 
-New looks are off by default; the quality profiles switch them on by cost. **Ores & materials**
+Quality profiles adjust these effects by rendering cost. **Ores & materials**
 also adds **Rain soaking** (absorbent blocks darken in rain) and **Smooth material relief**
 (polished stone, ice and metal reflect cleanly). [Materials](docs/surfaces-and-water.md#block-materials).
 

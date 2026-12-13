@@ -195,6 +195,11 @@ void AU_RecordEmitterCached(vec3 worldPosition, vec3 radiance, bool fineSource, 
         }
     }
     if (improve) {
+        // A block-wide light takes its colour from whichever of the block's pixels is recorded first
+        // in a frame (stone or crystal, one face or another), so it jumped every frame and lit
+        // surfaces around ore flickered under DLSS Ray Reconstruction. Blend each frame's reading
+        // into the light instead: it settles on the block's average and still follows real changes.
+        if (matching && !expired && !fineSource) radiance = mix(oldRadiance, radiance, 0.06);
         imageStore(auLights, ivec2(1 + 2 * slot, 0), uvec4(packedCell | (offset << 23)));
         imageStore(auLights, ivec2(2 + 2 * slot, 0), uvec4(packUnorm4x8(vec4(radiance, 0.0)) & 0xffffffu));
     }
@@ -417,6 +422,41 @@ vec3 AU_ResolveLocalLight(AU_LocalLightSample sampleData, vec3 origin, float ran
     return sampleData.energy * visibility * AU_LOCAL_LIGHT_STRENGTH;
 }
 
+// A voxel stands for the whole block, inset model faces included. Start a shadow ray outside that
+// voxel, not inside the receiver's own cell: otherwise grazing rays hit neighbouring floor cells
+// and draw a block grid / distorted light along edges (from #22, by GlobalHive).
+vec3 AU_LocalLightOrigin(vec3 playerPos, vec3 surfaceNormal)
+{
+    vec3 origin = playerPos + CameraPosition + surfaceNormal * 0.04;
+    vec3 axisWeight = abs(surfaceNormal);
+    int axis = axisWeight.x > axisWeight.y ? (axisWeight.x > axisWeight.z ? 0 : 2)
+                                           : (axisWeight.y > axisWeight.z ? 1 : 2);
+    // The stored surface normal, not depth derivatives: reconstructed normals can pick a sideways
+    // face on distant, shallow-angle floors. The dominant voxel face is used whenever the origin
+    // cell is solid.
+    ivec3 cell = ivec3(floor(origin));
+    uint geometry = AU_VoxGet(cell);
+    float side = sign(surfaceNormal[axis]);
+    float face = float(cell[axis]) + (side > 0.0 ? 1.0 : 0.0);
+    bool receiverSolid = (geometry & 7u) == AU_VOX_SOLID;
+    // Only visible chunk geometry fills the grid. A missing receiver cell must not cast a
+    // checkerboard against recorded neighbours on the same plane: infer a shallow inset face from
+    // two solid tangential neighbours, never from known air, porous/small models or mid-cell.
+    if ((geometry & 3u) == AU_VOX_UNKNOWN && abs(face - origin[axis]) < 0.2) {
+        int supports = 0;
+        for (int tangent = 0; tangent < 3; tangent++) {
+            if (tangent == axis) continue;
+            ivec3 offset = ivec3(0);
+            offset[tangent] = 1;
+            supports += (AU_VoxGet(cell + offset) & 7u) == AU_VOX_SOLID ? 1 : 0;
+            supports += (AU_VoxGet(cell - offset) & 7u) == AU_VOX_SOLID ? 1 : 0;
+        }
+        receiverSolid = supports >= 2;
+    }
+    if (receiverSolid) origin[axis] = face + side * 0.02;
+    return origin;
+}
+
 void AU_BuildLocalLightTileWord(int word, int tile, bool expandedTiles)
 {
     ivec3 tileCell = expandedTiles ? ivec3(tile & 15, (tile >> 4) & 7, tile >> 7)
@@ -544,7 +584,7 @@ vec3 AU_LocalLightingOriginal(vec3 playerPos, vec3 normal, bool flatShading, vec
     uint lightCount = min(imageLoad(auLights, ivec2(0, row)).r, AU_PT_MAX_LIGHTS);
     if (lightCount == 0u) return vec3(0.0);
     ivec3 base = ivec3(floor(CameraPosition)) - AU_VOX_HALF;
-    vec3 origin = playerPos + CameraPosition + normal * 0.04;
+    vec3 origin = AU_LocalLightOrigin(playerPos, normal);
     bool expandedTiles = uHookLocalLightTiles >= 2;
     ivec3 tileCell = ivec3(floor(origin / 16.0)) & (expandedTiles ? ivec3(15, 7, 15) : ivec3(3));
     int tile = expandedTiles ? tileCell.x | (tileCell.y << 4) | (tileCell.z << 7)
@@ -569,7 +609,8 @@ vec3 AU_LocalLightingOriginal(vec3 playerPos, vec3 normal, bool flatShading, vec
         if (index >= lightCount) continue;
         uint packedCell = imageLoad(auLights, ivec2(1 + 2 * int(index), row)).r;
         ivec3 block = base + ((ivec3(packedCell & 255u, (packedCell >> 8) & 127u, (packedCell >> 15) & 255u) - base) & AU_VOX_MASK);
-        vec3 centerDelta = AU_EmitterPosition(block, packedCell) - origin;
+        // The shadow-ray start offset must not change the physical distance or diffuse angle.
+        vec3 centerDelta = AU_EmitterPosition(block, packedCell) - (playerPos + CameraPosition);
         if (dot(centerDelta, centerDelta) > pow2(AU_LOCAL_LIGHT_RANGE + AU_LOCAL_LIGHT_SOFTNESS)) continue;
         vec3 position = AU_EmitterPosition(block, packedCell);
         vec3 delta = centerDelta;
@@ -604,7 +645,7 @@ vec3 AU_LocalLighting(vec3 playerPos, vec3 normal, bool flatShading, vec2 random
     uint lightCount = min(imageLoad(auLights, ivec2(0, row)).r, AU_PT_MAX_LIGHTS);
     if (lightCount == 0u) return vec3(0.0);
     ivec3 base = ivec3(floor(CameraPosition)) - AU_VOX_HALF;
-    vec3 origin = playerPos + CameraPosition + normal * 0.04;
+    vec3 origin = AU_LocalLightOrigin(playerPos, normal);
     AU_LocalLightSample sampleData;
     sampleData.energy = vec3(0.0);
     sampleData.indices = uvec3(0xffffffffu);
@@ -618,7 +659,8 @@ vec3 AU_LocalLighting(vec3 playerPos, vec3 normal, bool flatShading, vec2 random
             : min(uint(fract(randomValue.x + float(candidate) * 0.618034) * float(lightCount)), lightCount - 1u);
         uint packedCell = imageLoad(auLights, ivec2(1 + 2 * int(index), row)).r;
         ivec3 block = base + ((ivec3(packedCell & 255u, (packedCell >> 8) & 127u, (packedCell >> 15) & 255u) - base) & AU_VOX_MASK);
-        vec3 centerDelta = AU_EmitterPosition(block, packedCell) - origin;
+        // The shadow-ray start offset must not change the physical distance or diffuse angle.
+        vec3 centerDelta = AU_EmitterPosition(block, packedCell) - (playerPos + CameraPosition);
         if (dot(centerDelta, centerDelta) > pow2(AU_LOCAL_LIGHT_RANGE + AU_LOCAL_LIGHT_SOFTNESS)) continue;
         vec3 position = AU_EmitterPosition(block, packedCell);
         vec3 delta = centerDelta;

@@ -12,6 +12,8 @@
 
 // ---- General -------------------------------------------------------------------------
 #define AU_MENU_KEY 36
+#define AU_PERF_OVERLAY 0               // in-game performance panel: 0 off, 1 frame rate, 2 detailed
+#define AU_PERF_OVERLAY_POS 0           // overlay corner: 0 top left, 1 top right, 2 bottom left, 3 bottom right
 #define AU_SUN_MAX_ELEVATION 0.92   // sin(max sun elevation) of Hytale's sun path, maps time-of-day factors
 #define AU_SCREEN_BRIGHTNESS 1.0    // Minecraft "brightness" slider equivalent (0 = moody, 1 = bright)
 #define AU_TWILIGHT_SHIFT 0.10      // keeps daylight up longer to fit Hytale's long dusk
@@ -24,7 +26,7 @@
 #define AU_POLISH_FOLIAGE_MATTE 0.65
 #define AU_POLISH_SUNLIGHT 1
 #define AU_POLISH_SKY_FILL 0.65
-#define AU_SKY_LIGHTING 0
+#define AU_SKY_LIGHTING 1
 #define AU_SKY_LIGHT_GROUND 0.35
 #define AU_SKY_LIGHT_STRENGTH 1.0
 #define AU_POLISH_SUN_COLOUR 0.5
@@ -62,8 +64,8 @@
 #define AU_RAIN_SOAKING 1.0
 #define AU_ORE_GLOSS 1.0              // ore crystals glossy like gems (sun glints, reflections)
 #define AU_SSAO_STRENGTH 1.25
-#define AU_AO_METHOD 0
-#define AU_GTAO_QUALITY 2
+#define AU_AO_METHOD 1
+#define AU_GTAO_QUALITY 3
 #define AU_GTAO_RADIUS 1.5
 #define AU_GTAO_BENT_NORMALS 1
 #define AU_CAVE_LIGHTING 250.0        // minimum light underground, %
@@ -79,7 +81,7 @@
 #define AU_SSS_SHADOW_DITHER 0.5
 #define AU_SSS_DENSITY 0.55
 #define AU_SSS_TRACE_DISTANCE 12.0
-#define AU_SSS_TRACE_STEPS 32
+#define AU_SSS_TRACE_STEPS 48
 #define AU_GENERATED_NORMALS 1        // per-texel relief from block textures
 #define AU_GENERATED_NORMAL_MULT 100.0  // relief strength (25-400)
 #define AU_GENERATED_NORMAL_RES 128.0   // relief resolution (16-512)
@@ -87,7 +89,7 @@
 #define AU_LIGHT_HIGHLIGHT 1         // soft GGX sun highlight
 
 // ---- Shadows -------------------------------------------------------------------------
-#define AU_SHADOW_SAMPLES 24
+#define AU_SHADOW_SAMPLES 48
 #define AU_SHADOW_SOFTNESS 1.0
 #define AU_SHADOW_CASCADES 4
 #define AU_PCSS 1                    // contact-hardening shadows (needs the hook's raw shadow share)
@@ -95,16 +97,16 @@
 #define AU_PCSS_SCALE 900.0          // shadow-depth difference -> penumbra texels
 #define AU_CONTACT_SHADOWS 1         // screen-space shadows for grass/plants (not in Hytale's shadow map)
 #define AU_CONTACT_SHADOW_LENGTH 1.6
-#define AU_CONTACT_SHADOW_STEPS 18
+#define AU_CONTACT_SHADOW_STEPS 32
 #define AU_CONTACT_SHADOW_DISTANCE 480.0
 #define AU_FAR_SHADOWS 1              // screen-space shadows past the shadow map
 #define AU_CLOTH_TRANSMIT 0.5         // sun through cloth and other two-sided models (a curtain shows the window behind it)
-#define AU_FAR_SHADOW_STEPS 32
+#define AU_FAR_SHADOW_STEPS 48
 #define AU_NEAR_IGNORE 1.2             // depth (blocks) below which geometry is the first-person hand
 
 // ---- Sky / atmosphere ----------------------------------------------------------------
 #define AU_BIOME_ATMOSPHERE 0
-#define AU_ATMOSPHERE_MODEL 0
+#define AU_ATMOSPHERE_MODEL 1
 #define AU_STARS 2                    // 0 off, 1 procedural, 2 Hytale's star texture (turning with the sky)
 #define AU_STARS_BRIGHTNESS 2.0
 #define AU_MOON_GLOW 1.0              // Hytale's halo around the moon
@@ -135,18 +137,18 @@
 #define AU_CLOUD_ALT1 300.0          // world height of the first cloud layer
 #define AU_CLOUD_ALT2 340.0          // second layer (set AU_CLOUD_LAYERS 1 to disable)
 #define AU_CLOUD_LAYERS 2
-#define AU_CLOUD_LIGHTING 0
+#define AU_CLOUD_LIGHTING 1
 #define AU_CLOUD_LIGHT_SAMPLES 1
 #define AU_CLOUD_AMOUNT 1.0
 #define AU_CLOUD_SPEED 1.0
-#define AU_CLOUD_STEP 14.0
+#define AU_CLOUD_STEP 8.0
 #define AU_CLOUD_DISTANCE 2400.0
 #define AU_CLOUD_SHADOWS 1
 #define AU_CLOUD_SHADOW_STRENGTH 1.0
 
 // ---- Volumetric light ----------------------------------------------------------------
 #define AU_LIGHTSHAFTS 1
-#define AU_LIGHTSHAFT_SAMPLES 28
+#define AU_LIGHTSHAFT_SAMPLES 40
 #define AU_LIGHTSHAFT_STRENGTH 1.0
 #define AU_LIGHTSHAFT_HAZE 0.4         // open-air haze (beams through trees / windows are separate)
 #define AU_LIGHTSHAFT_DISTANCE 192.0
@@ -167,9 +169,9 @@
 #define AU_GLASS_ABSORB 0.35            // how much light glass takes away from the view through it
 #define AU_GLASS_REFLECT 0.8
 #define AU_WATER_FOG_MULT 1.0
-#define AU_WATER_MODEL 0
+#define AU_WATER_MODEL 1
 #define AU_WATER_CLARITY 1.0
-#define AU_WATER_SSR_STEPS 48
+#define AU_WATER_SSR_STEPS 64
 #define AU_WATER_REFRACTION 2.0       // refraction strength
 #define AU_WATER_FOAM 0.5              // shoreline foam
 #define AU_WATER_CAUSTICS 1          // Unbound caustics on sunlit surfaces while the camera is under water
@@ -181,17 +183,17 @@
 #define AU_RAIN_PUDDLE_STRENGTH 1.0
 
 // ---- RTX preset ----------------------------------------------------------------------
-#define AU_RTX_GI_RAYS 8
-#define AU_RTX_GI_RADIUS 8.0
+#define AU_RTX_GI_RAYS 16
+#define AU_RTX_GI_RADIUS 16.0
 #define AU_RTX_GI_STRENGTH 1.0
 #define AU_RTX_GI_EMISSIVE 1.0       // bounce from emissive blocks (torch flames, lava)
 #define AU_RTX_AO_RADIUS 2.5        // reach (blocks) of the ray-traced AO
 #define AU_RTX_GI_AO 0.55          // how much the GI rays darken occluded ambient
-#define AU_RTX_SSR_STEPS 32
+#define AU_RTX_SSR_STEPS 64
 #define AU_SSR_REFINED 1
 #define AU_RTX_SMOOTHNESS 0.0          // dry surfaces stay matte (only rain makes them reflective)
 #define AU_SSGI_DENOISE 1
-#define AU_GI_DENOISER 1
+#define AU_GI_DENOISER 2
 #define AU_GI_HISTORY_TAPS 9
 #define AU_GI_SPATIAL_STRENGTH 1.0
 #define AU_GI_NORMAL_THRESHOLD 0.05
@@ -255,8 +257,8 @@
 #define AU_LENSFLARE_I 2.5             // lens flare strength
 #define AU_SUN_GLARE 1.0              // soft lens glare around the visible sun
 #define AU_TAA 1                      // reprojected TAA (cleans up dithered shafts / shadows / GI)
-#define AU_DLSS 0                     // NVIDIA DLSS instead of the TAA (hook/aud_dlss.c; RTX GPUs)
-#define AU_RENDER_SCALE 0
+#define AU_DLSS 1                     // NVIDIA DLSS instead of the TAA (hook/aud_dlss.c; RTX GPUs)
+#define AU_RENDER_SCALE 77
 #define AU_DLSS_PRESET 0              // hook: DLSS model, 0 NVIDIA's default, 1 sharpest (K / RR E), 2 less ghosting (J / RR D)
 #define AU_DLSS_RR_PRESET 0
 #define AU_DLSS_SHARPNESS 0.2

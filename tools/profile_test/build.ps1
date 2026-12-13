@@ -15,10 +15,11 @@ try {
         Copy-Item shaderpack\include\AU_Settings.glsl (Join-Path $fixture 'include')
         New-Item -ItemType Directory -Path (Join-Path $fixture 'presets') -Force | Out-Null
         Copy-Item shaderpack\presets\default.glsl (Join-Path $fixture 'presets')
+        Copy-Item shaderpack\presets\old-default.glsl (Join-Path $fixture 'presets')
         & build\profile_test.exe $fixture
         if ($LASTEXITCODE -ne 0) { throw 'Profile tests failed.' }
         Add-Type -AssemblyName System.Drawing
-        foreach ($preview in @('rtx', 'non-rtx', 'profile-actions')) {
+        foreach ($preview in @('rtx', 'non-rtx', 'profile-actions', 'perf-overlay', 'perf-tab')) {
             $image = [Drawing.Image]::FromFile((Join-Path $fixture "preview-$preview.bmp"))
             try { $image.Save((Join-Path $root "build\validation\profiles-$preview.png"), [Drawing.Imaging.ImageFormat]::Png) }
             finally { $image.Dispose() }

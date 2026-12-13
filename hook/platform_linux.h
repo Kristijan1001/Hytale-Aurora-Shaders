@@ -57,6 +57,7 @@ static void InitializeCriticalSection(CRITICAL_SECTION *lock)
 #define EnterCriticalSection pthread_mutex_lock
 #define LeaveCriticalSection pthread_mutex_unlock
 static LONG InterlockedExchange(volatile LONG *p, LONG v) { return __atomic_exchange_n(p, v, __ATOMIC_SEQ_CST); }
+static LONG InterlockedIncrement(volatile LONG *p) { return __atomic_add_fetch(p, 1, __ATOMIC_SEQ_CST); }
 static void QueryPerformanceFrequency(LARGE_INTEGER *n) { n->QuadPart = 1000000000; }
 static void QueryPerformanceCounter(LARGE_INTEGER *n)
 {

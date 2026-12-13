@@ -12,10 +12,11 @@ class ReleaseProfileTests(unittest.TestCase):
     def make_stage(self, root):
         stage = root / "Aurora-Shaders"
         (stage / "shaderpack/include").mkdir(parents=True)
-        settings = "#define AU_PRESET 2\n#define AU_DLSS 0\n#define AU_GI_DENOISER 1\n#define AU_PATH_TRACING 0\n"
+        settings = "#define AU_PRESET 2\n#define AU_DLSS 1\n#define AU_GI_DENOISER 2\n#define AU_PATH_TRACING 0\n"
         (stage / "shaderpack/include/AU_Settings.glsl").write_text(settings)
         (stage / "shaderpack/presets").mkdir()
         (stage / "shaderpack/presets/default.glsl").write_text("// Aurora preset: Default\n" + settings)
+        (stage / "shaderpack/presets/old-default.glsl").write_text("// Aurora preset: Old Default\n")
         return stage
 
     def test_frozen_default_is_bundled(self):
@@ -40,7 +41,7 @@ class ReleaseProfileTests(unittest.TestCase):
             root = Path(temporary)
             stage = self.make_stage(root)
             (stage / "shaderpack/presets/default.glsl").unlink()
-            with self.assertRaisesRegex(ValueError, "Missing frozen Default"):
+            with self.assertRaisesRegex(ValueError, "Missing frozen profile: default"):
                 package(stage, root / "release.zip")
 
 

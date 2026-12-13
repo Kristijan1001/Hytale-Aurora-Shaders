@@ -12,6 +12,19 @@ AU_SCREEN_BRIGHTNESS | Brightness | range 0.0 2.0 0.05 | 1.0
 AU_CAVE_LIGHTING | Cave lighting % | range 0.0 500.0 25.0 | 250.0
 !RESET_ALL | Reset all categories | action | 0 | Restores every shader option to its shipped default. Click once to arm, then click again to confirm. Arrow keys cannot activate this button.
 
+@ Performance Overlay
+AU_PERF_OVERLAY | Performance overlay | enum 0:Off 1:Frame_rate 2:Detailed | 0 | A small panel in a corner of the screen while playing. Frame rate shows FPS and lows; Detailed adds frame time, GPU, video memory, CPU, memory, render resolution and what limits the frame rate. Profiles keep this setting.
+AU_PERF_OVERLAY_POS | Overlay position | enum 0:Top_left 1:Top_right 2:Bottom_left 3:Bottom_right | 0 | Corner of the screen for the performance overlay. Profiles keep this setting.
+!PERF_FPS | Frame rate | info | 0 | Frames the game renders per second: over the last second, and the average of the last 10 seconds. With DLSS Frame Generation the frames shown on screen are estimated too.
+!PERF_LOWS | 1% / 0.1% lows | info | 0 | The average frame rate of the slowest 1% and slowest 0.1% of frames in the last 10 seconds. Close to the average means smooth; far below it means stutter.
+!PERF_FRAMETIME | Frame time | info | 0 | Average time per frame over the last 10 seconds and the slowest single frame (a hitch).
+!PERF_GPU | GPU | info | 0 | Graphics card load, with clock, temperature and power on NVIDIA. Other GPUs show the 3D engine load from Windows' GPU counters.
+!PERF_VRAM | Video memory | info | 0 | Graphics memory in use and the card's total (NVIDIA); dedicated memory in use on other GPUs.
+!PERF_CPU | CPU | info | 0 | Whole-system CPU load, the game's share of all cores, and the game's render thread as a share of one core. A render thread near 100% limits the frame rate.
+!PERF_RAM | Memory | info | 0 | Memory committed by the game, and system memory in use out of the total.
+!PERF_RENDER | Render resolution | info | 0 | Resolution the world is rendered at and the window it is shown in. Below 100% DLSS upscales.
+!PERF_LIMIT | Limited by | info | 0 | A best guess at what holds the frame rate back right now: the GPU (busy above 92%), the game's render thread (above 85% of one core), or a frame limit / VSync when neither is busy.
+
 @ Profiles
 !PROFILE_SAVE | Save current settings as... | action | 0 | Enter a name in the field above while holding Alt, then press Enter or click Save name. Existing profiles are never overwritten.
 !PROFILE_EXPORT | Export saved profile | action | 0 | Apply a saved custom profile, then export it as a shareable GLSL file in shaderpack/presets/exports. Includes its name and settings. Existing exports are never overwritten.
@@ -21,7 +34,7 @@ AU_CAVE_LIGHTING | Cave lighting % | range 0.0 500.0 25.0 | 250.0
 @ Lighting
 AU_POLISH_SUNLIGHT | Outdoor sunlight | bool | 1 | Requires Surface detail & shading. On in Medium through Ultra for both profile families; off in Lowest and Low. Directional sky fill, sun colour, highlight protection and foliage. Individual controls below and in Shadows.
 AU_POLISH_SKY_FILL | Directional sky fill | range 0.0 1.0 0.05 | 0.65 | Requires Outdoor sunlight. Sky-facing surfaces receive more sky fill than walls and undersides. Sky hue is bounded; caves, night and underwater lighting keep their existing fill. Zero restores the previous ambient response.
-AU_SKY_LIGHTING | Sky lighting | enum 0:Classic 1:Sky-derived | 0 | Sky-derived lights each surface with the sky actually drawn (either atmosphere model, or biome atmosphere): walls facing a bright horizon or a sunset get more and warmer fill, undersides get light bounced off the ground. Worked out once per frame; keeps the ambient brightness of upward faces. Replaces the classic sky fill rather than adding to it. Rooms, caves and underwater keep their existing fill.
+AU_SKY_LIGHTING | Sky lighting | enum 0:Classic 1:Sky-derived | 1 | Sky-derived lights each surface with the sky actually drawn (either atmosphere model, or biome atmosphere): walls facing a bright horizon or a sunset get more and warmer fill, undersides get light bounced off the ground. Worked out once per frame; keeps the ambient brightness of upward faces. Replaces the classic sky fill rather than adding to it. Rooms, caves and underwater keep their existing fill.
 AU_SKY_LIGHT_GROUND | Sky light ground bounce | range 0.0 1.0 0.05 | 0.35 | Requires Sky-derived sky lighting. How much sky light the ground passes up to walls and undersides (the ground's brightness). Zero leaves undersides to the sky alone.
 AU_SKY_LIGHT_STRENGTH | Sky light strength | range 0.0 1.0 0.05 | 1.0 | Requires Sky-derived sky lighting. How fully the sky-derived light replaces the classic directional fill outdoors. Zero is the classic look.
 AU_POLISH_SUN_COLOUR | Sun / sky colour balance | range 0.0 1.0 0.05 | 0.5 | Requires Outdoor sunlight. More neutral midday sun and warm low sun against cool sky fill, without boosting light energy. Smooths the daylight palette transition. Zero restores the previous sun palette.
@@ -29,8 +42,8 @@ AU_POLISH_SUN_HIGHLIGHTS | Sunlit highlight protection | range 0.0 1.0 0.05 | 0.
 AU_POLISH_FOLIAGE_SUN | Sunlit foliage detail | range 0.0 1.0 0.05 | 0.65 | Requires Outdoor sunlight. Refines grass/leaf wrapped lighting and broadens backlit transmission, rather than adding a second scattering layer. Keeps leaf masks and measured voxel thickness; does not add gloss. Zero restores the previous response.
 AU_POLISH_SUN_BOUNCE | Sunlight bounce intensity | range 0.0 2.0 0.05 | 1.0 | Requires Outdoor sunlight and the RTX family or path tracing. Reuses existing GI rays to gather texture-coloured, shadowed sunlight. Zero removes sun bounce, not torch/ore light. Does not enable GI in Non-RTX profiles or increase ray counts.
 AU_SSAO_STRENGTH | Ambient occlusion | range 0.0 3.0 0.05 | 1.25
-AU_AO_METHOD | Ambient occlusion method | enum 0:Hytale_SSAO 1:GTAO | 0 | GTAO measures how much of the hemisphere above each surface is open, from the depth buffer: corners, recesses and objects resting on the ground are shaded by their real geometry, bright materials lose less light, and only indirect light (sky fill, torch light) is darkened - the sun is left to the shadows. Foliage keeps Hytale's SSAO. Noise is resolved by Aurora TAA or DLSS. Strength follows Ambient occlusion.
-AU_GTAO_QUALITY | GTAO quality | enum 1:Low 2:Medium 3:High | 2 | Requires GTAO. Low traces 2 directions x 4 steps per pixel, Medium 2 x 6, High 3 x 8 (sharper, steadier, costlier).
+AU_AO_METHOD | Ambient occlusion method | enum 0:Hytale_SSAO 1:GTAO | 1 | GTAO measures how much of the hemisphere above each surface is open, from the depth buffer: corners, recesses and objects resting on the ground are shaded by their real geometry, bright materials lose less light, and only indirect light (sky fill, torch light) is darkened - the sun is left to the shadows. Foliage keeps Hytale's SSAO. Noise is resolved by Aurora TAA or DLSS. Strength follows Ambient occlusion.
+AU_GTAO_QUALITY | GTAO quality | enum 1:Low 2:Medium 3:High | 3 | Requires GTAO. Low traces 2 directions x 4 steps per pixel, Medium 2 x 6, High 3 x 8 (sharper, steadier, costlier).
 AU_GTAO_RADIUS | GTAO radius (blocks) | range 0.5 4.0 0.25 | 1.5 | Requires GTAO. How far around a surface occluders count. Larger radii darken whole rooms and cliff bases; occluders fade out smoothly toward the edge.
 AU_GTAO_BENT_NORMALS | Sky light from open directions | bool | 1 | Requires GTAO and Sky-derived sky lighting. Sky light arrives from where the sky is actually open (GTAO's bent normal) instead of from where the surface faces: walls in recesses and under overhangs are lit from the opening. No extra samples.
 AU_POLISH_AMBIENT | Directional ambient depth | range 0.0 1.0 0.05 | 0.4 | Requires Surface detail & shading. Gently separates upward faces, walls and undersides without changing sun, torch or emissive brightness. Foliage receives half strength. No extra tracing.
@@ -62,7 +75,7 @@ AU_SSS_THICKNESS | Scattering thickness | range 0.25 3.0 0.05 | 1.0 | Thickness 
 AU_SSS_ABSORPTION | Scattering colour absorption | range 0.0 2.0 0.05 | 1.0
 AU_SSS_DENSITY | Scattering volume density | range 0.1 2.0 0.05 | 0.55 | Optical density per block. Dense foliage absorbs more light; gaps add no thickness.
 AU_SSS_TRACE_DISTANCE | Scattering trace reach | range 4.0 24.0 1.0 | 12.0
-AU_SSS_TRACE_STEPS | Scattering trace budget | enum 16:16_cells 24:24_cells 32:32_cells 48:48_cells | 32 | Maximum grid cells per foliage/ice ray. No additional full-screen pass or history buffers.
+AU_SSS_TRACE_STEPS | Scattering trace budget | enum 16:16_cells 24:24_cells 32:32_cells 48:48_cells | 48 | Maximum grid cells per foliage/ice ray. No additional full-screen pass or history buffers.
 AU_LIGHT_HIGHLIGHT | Sun highlights | bool | 1
 
 @ Ores & materials
@@ -92,22 +105,22 @@ AU_MATERIAL_RELIEF | Smooth material relief | range 0.0 1.0 0.05 | 1.0 | Require
 AU_POLISH_SUN_SHADOWS | Sun-sized soft shadows | bool | 1 | Requires Outdoor sunlight and Contact-hardening shadows. Computes penumbrae from blocker distance and shadow-matrix scale rather than cascade index. Uses the existing sample budget. Contact shadow strength below also uses this switch.
 AU_POLISH_SUN_DIAMETER | Sun angular diameter (degrees) | range 0.1 3.0 0.05 | 0.75 | Requires Sun-sized soft shadows. Small gives firmer sun shadows; larger gives broader distant penumbrae. Shadow softness still scales the result; the existing blocker search limits maximum width.
 AU_POLISH_CONTACT_WEIGHT | Contact shadow strength | range 0.0 1.0 0.05 | 0.85 | Requires Sun-sized soft shadows. Controls the existing contact-shadow contribution so grass stays grounded without becoming black. Zero removes contact shadows only; terrain and cloud shadows remain.
-AU_SHADOW_SAMPLES | Shadow samples | range 4 64 4 | 24
+AU_SHADOW_SAMPLES | Shadow samples | range 4 64 4 | 48
 AU_PCSS | Contact-hardening shadows | bool | 1
 AU_SHADOW_SOFTNESS | Shadow softness | range 0.0 3.0 0.1 | 1.0
 AU_CONTACT_SHADOWS | Contact shadows | bool | 1
-AU_CONTACT_SHADOW_STEPS | Contact shadow steps | range 4 32 2 | 18
+AU_CONTACT_SHADOW_STEPS | Contact shadow steps | range 4 32 2 | 32
 AU_CONTACT_SHADOW_DISTANCE | Contact shadow distance | range 24.0 480.0 8.0 | 480.0
 AU_FAR_SHADOWS | Distant shadows | bool | 1
-AU_FAR_SHADOW_STEPS | Distant shadow steps | range 8 48 4 | 32
+AU_FAR_SHADOW_STEPS | Distant shadow steps | range 8 48 4 | 48
 AU_CLOTH_TRANSMIT | Sun through curtains / cloth | range 0.0 2.0 0.1 | 0.5
 
 @ Screen-space GI
 AU_RTX_GI_STRENGTH | Bounce light | range 0.0 3.0 0.1 | 1.0
 AU_RTX_GI_AO | Ray-traced AO | range 0.0 1.0 0.05 | 0.55
-AU_RTX_GI_RAYS | Screen-space rays (no PT) | range 4 32 4 | 8
-AU_RTX_GI_RADIUS | Screen-space reach (no PT) | range 2.0 16.0 0.5 | 8.0
-AU_RTX_SSR_STEPS | Material reflection steps | range 8 64 4 | 32
+AU_RTX_GI_RAYS | Screen-space rays (no PT) | range 4 32 4 | 16
+AU_RTX_GI_RADIUS | Screen-space reach (no PT) | range 2.0 16.0 0.5 | 16.0
+AU_RTX_SSR_STEPS | Material reflection steps | range 8 64 4 | 64
 AU_SSR_REFINED | Refined reflections | bool | 1 | Pins every reflection hit to the surface (no stepping), rejects the backs of surfaces, fades uncertain hits to the sky, and blurs rough reflections more the further the reflected surface is. Off restores the previous reflections.
 
 @ Path tracing
@@ -120,7 +133,7 @@ AU_PT_AMBIENT_BOUNCE | Multi-bounce sky light | range 0.0 2.0 0.1 | 1.0
 AU_VOXEL_DEBUG | Voxel view | enum 0:Off 1:Voxels 2:Blend | 0
 
 @ GI denoising
-AU_GI_DENOISER | Denoiser | enum 1:Original 2:NVIDIA_DLSS_RR | 1 | Original is the built-in single-pass denoiser. NVIDIA uses DLSS Ray Reconstruction when DLSS is enabled and supported; Original remains the fallback until that backend is ready.
+AU_GI_DENOISER | Denoiser | enum 1:Original 2:NVIDIA_DLSS_RR | 2 | Original is the built-in single-pass denoiser. NVIDIA uses DLSS Ray Reconstruction when DLSS is enabled and supported; Original remains the fallback until that backend is ready.
 AU_GI_HISTORY_TAPS | History samples | enum 1:1_tap 4:4_taps 9:9_taps | 9 | Original history-gather cost. Nine samples smooth sparse lighting most; fewer reduce GPU work.
 AU_GI_SPATIAL_STRENGTH | Spatial filter strength | range 0.0 1.0 0.05 | 1.0 | Amount of same-surface lighting sharing in Original. Zero preserves each pixel's current ray sample.
 AU_GI_NORMAL_THRESHOLD | Spatial normal tolerance | range 0.01 0.25 0.01 | 0.05 | Limits sharing between surfaces with different normals. Lower values preserve more edges.
@@ -137,7 +150,7 @@ AU_PT_HISTORY | History frames (PT) | range 1.0 63.0 1.0 | 24.0 | PT history len
 AU_SSGI_SELF_HIT_FIX | Non-PT GI self-hit correction | bool | 1
 
 @ Sky & atmosphere
-AU_ATMOSPHERE_MODEL | Atmosphere model | enum 0:Classic 1:Enhanced | 0 | Enhanced uses wavelength-dependent scattering for sky, distant haze, cloud ambience and reflection fallback. Does not change sunlight, surface ambient light, exposure or denoising. Biome & weather atmosphere takes priority.
+AU_ATMOSPHERE_MODEL | Atmosphere model | enum 0:Classic 1:Enhanced | 1 | Enhanced uses wavelength-dependent scattering for sky, distant haze, cloud ambience and reflection fallback. Does not change sunlight, surface ambient light, exposure or denoising. Biome & weather atmosphere takes priority.
 AU_BIOME_ATMOSPHERE | Biome & weather atmosphere | bool | 0 | Optional biome/weather fog, sky and cloud colours. Does not replace Aurora sunlight, ambient lighting, exposure or colour grading. Off by default in profiles. Denoisers and coloured lights are unchanged.
 AU_STARS | Stars | enum 0:Off 1:Procedural 2:Hytale | 2
 AU_MOON_GLOW | Moon glow | range 0.0 2.0 0.1 | 1.0
@@ -164,14 +177,14 @@ AU_CLOUDS | Volumetric clouds | bool | 1
 AU_CLOUD_AMOUNT | Cloud amount | range 0.0 2.0 0.1 | 1.0
 AU_CLOUD_SPEED | Cloud speed | range 0.0 4.0 0.25 | 1.0
 AU_CLOUD_LAYERS | Cloud layers | range 1 2 1 | 2
-AU_CLOUD_LIGHTING | Cloud lighting | enum 0:Classic 1:Detailed | 0 | Classic keeps the original palette. Detailed adds cloud self-shadowing and sunlit rims. Both layers share one ray budget; no extra history buffers.
+AU_CLOUD_LIGHTING | Cloud lighting | enum 0:Classic 1:Detailed | 1 | Classic keeps the original palette. Detailed adds cloud self-shadowing and sunlit rims. Both layers share one ray budget; no extra history buffers.
 AU_CLOUD_LIGHT_SAMPLES | Cloud light samples | range 1 2 1 | 1 | Used by Detailed cloud lighting. More light samples trade view-ray samples for finer self-shadowing within the same noise-fetch budget.
-AU_CLOUD_STEP | Cloud ray step | range 4.0 64.0 2.0 | 14.0 | Smaller steps produce finer clouds at a higher GPU cost.
+AU_CLOUD_STEP | Cloud ray step | range 4.0 64.0 2.0 | 8.0 | Smaller steps produce finer clouds at a higher GPU cost.
 AU_CLOUD_SHADOWS | Cloud shadows | bool | 1
 
 @ Light shafts
 AU_LIGHTSHAFTS | Light shafts | bool | 1
-AU_LIGHTSHAFT_SAMPLES | Light shaft samples | range 4 48 4 | 28
+AU_LIGHTSHAFT_SAMPLES | Light shaft samples | range 4 48 4 | 40
 AU_LIGHTSHAFT_STRENGTH | Strength | range 0.0 3.0 0.1 | 1.0
 AU_LIGHTSHAFT_HAZE | Open-air haze | range 0.0 1.0 0.05 | 0.4
 AU_LIGHTSHAFT_SCENE_AWARE | Forest / cave beams | range 0.0 1.0 0.05 | 1.0
@@ -185,11 +198,11 @@ AU_LIGHT_FOG_SAMPLES | Light fog quality | enum 4:Low 6:Medium 8:High | 6 | Requ
 
 @ Water & glass
 AU_WATER | Shader water | bool | 1
-AU_WATER_SSR_STEPS | Water reflection steps | range 8 64 4 | 48
+AU_WATER_SSR_STEPS | Water reflection steps | range 8 64 4 | 64
 AU_GLASS | Shader glass | bool | 1
 AU_GLASS_TINT | Glass tint | range 0.0 1.0 0.05 | 0.7
 AU_GLASS_ABSORB | Glass darkness | range 0.0 0.9 0.05 | 0.35
-AU_WATER_MODEL | Water colour model | enum 0:Classic 1:Enhanced | 0 | Enhanced absorbs light per colour along its path through the water, keeping Hytale's water tint as the colour that survives longest: clear shallow edges, deep water in the lake's own colour, and a dimmer bed in deep pools. Reflections keep their strength in shallow water. Underwater views are unchanged.
+AU_WATER_MODEL | Water colour model | enum 0:Classic 1:Enhanced | 1 | Enhanced absorbs light per colour along its path through the water, keeping Hytale's water tint as the colour that survives longest: clear shallow edges, deep water in the lake's own colour, and a dimmer bed in deep pools. Reflections keep their strength in shallow water. Underwater views are unchanged.
 AU_WATER_CLARITY | Water clarity | range 0.25 3.0 0.05 | 1.0 | Requires the Enhanced water colour model. Higher values let light travel further through the water before it takes the water's colour.
 AU_WATER_REFRACTION | Refraction | range 0.0 4.0 0.25 | 2.0
 AU_WATER_FOAM | Shore foam | range 0.0 2.0 0.1 | 0.5
@@ -220,8 +233,8 @@ AU_TAA | Temporal anti-aliasing | bool | 1
 AU_TAA_BLEND | TAA history weight | range 0.0 0.97 0.01 | 0.93 | Previous-frame TAA weight. Lower values reduce trails but may reveal more edge shimmer and noise.
 AU_TAA_CLIP | TAA history clipping | range 0.5 2.0 0.05 | 1.25 | TAA history-clipping tolerance. Lower values reject mismatched history more aggressively.
 @ NVIDIA DLSS
-AU_DLSS | Super Resolution / DLAA | bool | 0
-AU_RENDER_SCALE | Render resolution (live) | enum 0:Native 100:100%_DLAA 85:85%_Quality++ 77:77%_Quality+ 67:67%_Quality 58:58%_Balanced 50:50%_Performance 33:33%_Ultra_Performance | 0 | Changes the actual scene buffers without resizing the window. Quality+ and Quality++ use custom Aurora render ratios with NVIDIA's Quality mode. Keep Hytale Render Scale at 100 percent; enable DLSS to apply this setting.
+AU_DLSS | Super Resolution / DLAA | bool | 1
+AU_RENDER_SCALE | Render resolution (live) | enum 0:Native 100:100%_DLAA 85:85%_Quality++ 77:77%_Quality+ 67:67%_Quality 58:58%_Balanced 50:50%_Performance 33:33%_Ultra_Performance | 77 | Changes the actual scene buffers without resizing the window. Quality+ and Quality++ use custom Aurora render ratios with NVIDIA's Quality mode. Keep Hytale Render Scale at 100 percent; enable DLSS to apply this setting.
 !DLSS_INFO | Active render size | info
 AU_DLSS_SHARPNESS | DLSS sharpness | range 0.0 1.0 0.05 | 0.2 | Edge-limited sharpening after DLSS or Ray Reconstruction. Zero disables this pass. Independent of the pre-upscale Sharpening setting.
 AU_DLSS_PRESET | Super Resolution model | enum 0:NVIDIA_default 1:K_(sharpest) 2:J_(less_ghosting) | 0 | Selects the Super Resolution model. NVIDIA default lets the runtime choose.

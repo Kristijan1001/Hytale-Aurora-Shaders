@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.4
+
+- Open the new **Performance Overlay** tab to see FPS, 1% and 0.1% lows, average and worst frame times, hardware usage, render resolution and an estimate of what limits performance.
+- Choose a compact or detailed overlay and any screen corner. The overlay starts off. Profiles preserve both settings.
+- New installs use enhanced lighting, GTAO, water and atmosphere with DLSS at 77% and Ray Reconstruction where supported. Choose **Old Default** for the previous settings.
+- Smoothed light colour changes to reduce flicker around glowing ore.
+- Adjusted where area light shadow rays start to reduce grid artifacts on inset faces. Adapted from #22 by GlobalHive.
+- Excluded buffered entities from area light capture to reduce glare on glowing models (#29). In-game confirmation is pending.
+- Updated the lighting tests for Hytale 0.8 and added overlay and shadow regression tests.
+
 ## 1.5.3
 
 - Hytale 0.8 support (tested on 0.8.1). The 0.8 client changed its shaders, so Aurora's post-processing pass failed to compile and the screen stayed grey with only the UI drawn. Fog lost its dither seed, SSAO depth uses the new packing, depth of field has one path, bloom selection moved into `SceneDownsampleFS`, and the hook now also translates `glProgramUniform*` calls.

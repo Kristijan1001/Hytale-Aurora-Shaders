@@ -159,10 +159,18 @@ static int profile_count(void)
     return count;
 }
 
+static void overlay_save(const char *relative);
+
 static void profile_preview(const char *relative)
 {
     menu_render(1920, 1080);
     GdiFlush();
+    overlay_save(relative);
+}
+
+// Writes the overlay surface (menu or performance overlay) as a BMP into the fixture.
+static void overlay_save(const char *relative)
+{
     assert(g_ovBits && g_ovTexW > 0 && g_ovTexH > 0);
     size_t pixelBytes = (size_t)g_ovTexW * g_ovTexH * 4;
     BITMAPFILEHEADER fileHeader = {0};
@@ -184,12 +192,69 @@ static void profile_preview(const char *relative)
     free(bitmap);
 }
 
+// Performance overlay: row text from known figures, the lows over a known frame sequence, the four
+// corner positions and a preview image (build/validation/profiles-perf-overlay.png).
+static void perf_overlay_test(void)
+{
+    memset(&g_perf, 0, sizeof g_perf);
+    double start = now_sec() - 6.0, at = start;
+    g_perfHead = g_perfCount = 0;
+    for (int frame = 0; frame < 505; frame++) {
+        double ms = frame % 101 == 50 ? 40.0 : 10.0;   // five slow frames among 500 fast ones
+        at += ms / 1000.0;
+        g_perfMs[g_perfHead] = ms;
+        g_perfAt[g_perfHead] = at;
+        g_perfHead = (g_perfHead + 1) % PERF_RING;
+        g_perfCount++;
+    }
+    perf_update_frames(at);
+    assert(g_perf.frames == 505);
+    assert(fabs(g_perf.low1 - 25.0) < 0.01 && fabs(g_perf.low01 - 25.0) < 0.01);
+    assert(fabs(g_perf.fpsAvg - 505000.0 / 5200.0) < 0.01 && fabs(g_perf.frameWorst - 40.0) < 1e-9);
+    g_perf.fps = 117.4; g_perf.fpsAvg = 112.0; g_perf.low1 = 84.2; g_perf.low01 = 61.0;
+    g_perf.frameMs = 8.9; g_perf.frameWorst = 24.1;
+    g_perf.gpuSource = 1; g_perf.gpuUse = 97; g_perf.gpuClock = 2805; g_perf.gpuTemp = 64; g_perf.gpuPower = 310;
+    g_perf.gpuMemUsed = 9.1; g_perf.gpuMemTotal = 16.0;
+    g_perf.cpuOk = 1; g_perf.cpuSystem = 23; g_perf.cpuGame = 11; g_perf.cpuRender = 84;
+    g_perf.ramOk = 1; g_perf.ramGame = 4.2; g_perf.ramUsed = 21.3; g_perf.ramTotal = 64.0;
+    wchar_t text[160];
+    perf_text("!PERF_FPS", text, 160); assert(!wcsncmp(text, L"117 FPS  (10 s avg 112)", 23));
+    perf_text("!PERF_LOWS", text, 160); assert(!wcscmp(text, L"84 / 61 FPS"));
+    perf_text("!PERF_FRAMETIME", text, 160); assert(!wcscmp(text, L"8.9 ms avg, worst 24.1 ms"));
+    perf_text("!PERF_VRAM", text, 160); assert(!wcscmp(text, L"9.1 / 16.0 GB"));
+    perf_text("!PERF_CPU", text, 160); assert(!wcscmp(text, L"23% total, game 11%, render thread 84%"));
+    perf_text("!PERF_LIMIT", text, 160); assert(!wcscmp(text, L"GPU"));
+    g_perf.gpuUse = 60; g_perf.cpuRender = 96;
+    perf_text("!PERF_LIMIT", text, 160); assert(!wcscmp(text, L"CPU (game's render thread)"));
+    g_perf.gpuUse = 97; g_perf.cpuRender = 84;
+    menu_activate_tab(1);
+    assert(!wcscmp(g_menuTabs[1].label, L"Performance Overlay"));
+    profile_preview("preview-perf-tab.bmp");
+    assert(g_menuVisibleCount == 11 && g_menuLayout.rows >= 11);
+    for (int mode = 1; mode <= 2; mode++)
+        for (int corner = 0; corner < 4; corner++) {
+            g_setPerfOverlay = mode;
+            g_setPerfOverlayPos = corner;
+            hud_render(1920, 1080);
+            assert(g_ovBits && g_ovW > 0 && g_ovH > 0);
+            assert((g_menuLayout.x + g_ovW / 2 > 960) == ((corner & 1) != 0));
+            assert((g_menuLayout.y + g_ovH / 2 > 540) == ((corner & 2) != 0));
+            assert(g_menuLayout.x >= 0 && g_menuLayout.y >= 0 && g_menuLayout.x + g_ovW <= 1920 && g_menuLayout.y + g_ovH <= 1080);
+        }
+    g_setPerfOverlay = 2;
+    g_setPerfOverlayPos = 0;
+    hud_render(1920, 1080);
+    overlay_save("preview-perf-overlay.bmp");
+    g_setPerfOverlay = 0;
+    puts("PASS: performance figures and lows from a known frame sequence, limit guess, overlay in all four corners and both modes");
+}
+
 static void profile_management_test(void)
 {
     char *defaultSnapshot = read_file("presets/default.glsl", NULL);
     assert(defaultSnapshot);
     int originalCount = profile_count();
-    for (int selected = AU_DEFAULT_PROFILE; selected < AU_BUILTIN_PROFILES; selected++) {
+    for (int selected = AU_OLD_DEFAULT_PROFILE; selected < AU_BUILTIN_PROFILES; selected++) {
         g_menuProfileChoice = selected;
         menu_profile_action("!PROFILE_DELETE");
         menu_profile_action("!PROFILE_EXPORT");
@@ -290,7 +355,7 @@ int wmain(int count, wchar_t **arguments)
     QueryPerformanceFrequency(&g_freq);
     menu_hotkey_test();
     menu_load();
-    assert(profile_count() == 13 && g_nMo < MENU_MAX);
+    assert(profile_count() == 14 && g_nMo < MENU_MAX);
     int firstGeneral = -1;
     for (int index = 0; index < g_nMo; index++) {
         MenuOpt *option = &g_mo[index];
@@ -318,12 +383,22 @@ int wmain(int count, wchar_t **arguments)
     select_profile(AU_DEFAULT_PROFILE);
     expect_setting("AU_POLISH_ENABLE", 1);
     expect_setting("AU_PRESET", 2);
-    expect_setting("AU_DLSS", 0);
-    expect_setting("AU_GI_DENOISER", 1);
+    expect_setting("AU_DLSS", AU_HAS_DLSS);
+    expect_setting("AU_GI_DENOISER", AU_HAS_DLSS ? 2 : 1);
+    expect_setting("AU_RENDER_SCALE", AU_HAS_DLSS ? 77 : 100);
     expect_setting("AU_PATH_TRACING", 0);
-    expect_setting("AU_SHADOW_SAMPLES", 24);
+    expect_setting("AU_SHADOW_SAMPLES", 48);
     expect_setting("AU_BIOME_ATMOSPHERE", 0);
     assert(!wcscmp(g_menuStatus, L"Default applied"));
+    // The Default before 1.5.4 stays available as its own built-in profile.
+    assert(!wcscmp(menu_profile_find(AU_OLD_DEFAULT_PROFILE)->label, L"Old Default"));
+    select_profile(AU_OLD_DEFAULT_PROFILE);
+    expect_setting("AU_DLSS", 0);
+    expect_setting("AU_GI_DENOISER", 1);
+    expect_setting("AU_SHADOW_SAMPLES", 24);
+    expect_setting("AU_AO_METHOD", 0);
+    assert(!wcscmp(g_menuStatus, L"Old Default applied"));
+    select_profile(AU_DEFAULT_PROFILE);
     assert(!strcmp(g_mo[g_nMo - 1].define, "!DLSS_FG_INFO"));
     static const wchar_t *names[] = {L"Lowest", L"Low", L"Medium", L"High", L"Highest", L"Ultra"};
     double previousShadow = 0.0, previousCloudStep = 100.0;
@@ -408,7 +483,7 @@ int wmain(int count, wchar_t **arguments)
     wcscpy(g_menuSearch, L"Caf\x00e9 cave");
     g_menuPresetNaming = 1;
     menu_profile_finish();
-    assert(!g_menuPresetNaming && profile_count() == 14);
+    assert(!g_menuPresetNaming && profile_count() == 15);
     assert(!wcscmp(menu_profile_find(12)->label, L"Caf\x00e9 cave"));
     select_profile(0);
     expect_setting("AU_SCREEN_BRIGHTNESS", 1.0);
@@ -424,18 +499,18 @@ int wmain(int count, wchar_t **arguments)
     wcscpy(g_menuSearch, L"Caf\x00e9 cave");
     g_menuPresetNaming = 1;
     menu_profile_finish();
-    assert(g_menuPresetNaming && profile_count() == 14);
+    assert(g_menuPresetNaming && profile_count() == 15);
     menu_profile_cancel();
     assert(!g_menuPresetNaming && !*g_menuSearch);
     menu_load();
-    assert(profile_count() == 14);
+    assert(profile_count() == 15);
     for (int slot = 1; slot < AU_USER_PROFILES; slot++) {
         _snwprintf(g_menuSearch, 64, L"Saved %d", slot);
         g_menuPresetNaming = 1;
         menu_profile_finish();
         assert(!g_menuPresetNaming);
     }
-    assert(profile_count() == 29 && g_nMo < MENU_MAX && menu_profile_find(27));
+    assert(profile_count() == 30 && g_nMo < MENU_MAX && menu_profile_find(27));
     assert(!strcmp(g_mo[g_nMo - 1].define, "!DLSS_FG_INFO"));
     select_profile(27);
     g_moSel = -1;
@@ -446,7 +521,7 @@ int wmain(int count, wchar_t **arguments)
     wcscpy(g_menuSearch, L"No free slot");
     g_menuPresetNaming = 1;
     menu_profile_finish();
-    assert(g_menuPresetNaming && profile_count() == 29);
+    assert(g_menuPresetNaming && profile_count() == 30);
     menu_profile_cancel();
     select_profile(AU_DEFAULT_PROFILE);
     expect_setting("AU_SCREEN_BRIGHTNESS", 1.0);
@@ -465,12 +540,13 @@ int wmain(int count, wchar_t **arguments)
     select_profile(27);
     expect_setting("AU_POLISH_ENABLE", 1);
     expect_setting("AU_SCREEN_BRIGHTNESS", 1.2);
-    expect_setting("AU_DLSS", 0);
+    expect_setting("AU_DLSS", AU_HAS_DLSS); // kept from Default: the profile has no AU_DLSS line
     expect_setting("AU_PATH_TRACING", 0);
     select_profile(AU_DEFAULT_PROFILE);
     expect_setting("AU_POLISH_ENABLE", 1);
     expect_setting("AU_BIOME_ATMOSPHERE", 0);
     profile_management_test();
+    perf_overlay_test();
     unsigned char maskFile[12 + 2 * sizeof(SSSMaskRecord)] = {0};
     memcpy(maskFile, "AUSSS001", 8);
     unsigned maskCount = 2;
