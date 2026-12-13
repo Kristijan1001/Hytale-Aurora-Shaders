@@ -8,6 +8,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import linux_flatpak
 import linux_hook
+import linux_install
 
 
 class FlatpakABITests(unittest.TestCase):
@@ -88,6 +89,24 @@ class FlatpakABITests(unittest.TestCase):
         self.assertIn("--devel", args)
         self.assertIn("--env=AU_DLSS=1", args)
         self.assertEqual(args[-2:], [self.app, str(self.root / "build.sh")])
+
+    @patch.object(linux_install.linux_hook, "install")
+    @patch.object(linux_install, "prepare")
+    @patch.object(linux_install, "build_proxy", side_effect=ValueError("GLIBC_2.43 not found"))
+    @patch.object(linux_install.linux_hook, "require_stopped")
+    @patch.object(linux_install, "validate_client")
+    @patch.object(linux_install, "detect")
+    def test_main_rejects_incompatible_proxy_before_game_changes(
+            self, detect, valid, stopped, build, prepare, install):
+        detect.return_value = (self.client, "flatpak")
+        with patch.object(sys, "argv", ["install.sh", "--backend", "flatpak"]):
+            with self.assertRaises(SystemExit) as error:
+                linux_install.main()
+        self.assertEqual(error.exception.code, 1)
+        build.assert_called_once_with(False, "flatpak", self.client)
+        prepare.assert_not_called()
+        install.assert_not_called()
+        self.assertEqual((self.client / linux_hook.LIBRARY).read_bytes(), b"original")
 
 
 if __name__ == "__main__":

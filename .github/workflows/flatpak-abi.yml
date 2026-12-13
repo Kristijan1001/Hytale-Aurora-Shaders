@@ -9,6 +9,7 @@ permissions:
 jobs:
   linux-tests:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -16,7 +17,45 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev python3-pil
-      - run: python3 -m unittest discover -s tools/linux_test -p 'test_install.py'
-      - run: python3 -m unittest discover -s tools/linux_test -p 'test_dlss.py'
-      - run: python3 -m unittest discover -s tools/linux_test -p 'test_flatpak_abi.py'
+      - run: python3 -m unittest discover -s tools/linux_test -v
       - run: AU_DLSS=0 ./build.sh
+  native-dlss:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev
+      - run: python3 tools/prepare_dlss_linux.py
+      - run: AU_DLSS=1 ./build.sh
+      - run: bash tools/dlss_test/test_linux.sh
+  flatpak-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        dlss: ['0', '1']
+    env:
+      AU_DLSS: ${{ matrix.dlss }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y flatpak dbus-x11 build-essential binutils python3-pil
+      - if: matrix.dlss == '1'
+        run: python3 tools/prepare_dlss_linux.py
+      - name: Real GNOME 49 SDK and GLIBC 2.43 regression
+        run: dbus-run-session -- bash tools/linux_test/flatpak_integration.sh
+      - name: Record SDK-built ELF requirements
+        run: |
+          objdump -T build/libaurora-sdl.so | grep GLIBC_ | tee build/flatpak-symbols.txt
+          readelf -d build/libaurora-sdl.so | tee build/flatpak-dependencies.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-abi-dlss-${{ matrix.dlss }}
+          path: |
+            build/flatpak-symbols.txt
+            build/flatpak-dependencies.txt
+          if-no-files-found: error
