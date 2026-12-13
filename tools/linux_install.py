@@ -10,6 +10,7 @@ import subprocess
 from prepare_shaders import ROOT, prepare
 import linux_hook
 import linux_dlss
+import linux_flatpak
 
 APP_ID = "com.hypixel.HytaleLauncher"
 CONFIG = ROOT / "build" / "linux-install.json"
@@ -71,7 +72,7 @@ def launch_command(config, extra, env):
     return [launcher, *extra], env.copy()
 
 
-def build_proxy(force=False):
+def build_proxy(force=False, backend="native", client=None):
     proxy = ROOT / ("build/libaurora-sdl.dylib" if linux_hook.MAC else "build/libaurora-sdl.so")
     dlss_supported = not linux_hook.MAC and linux_dlss.configure()
     build_env = os.environ.copy()
@@ -79,7 +80,14 @@ def build_proxy(force=False):
     previous_dlss = proxy.is_file() and linux_hook.DLSS_MARKER in proxy.read_bytes()
     inputs = [ROOT / "hook/aud_dlss.c", ROOT / "build.sh", *(ROOT / "hook").glob("*.h"), ROOT / "hook/hook.c", ROOT / "hook/sdl_proxy.map"]
     if force or previous_dlss != dlss_supported or not proxy.is_file() or any(p.stat().st_mtime_ns > proxy.stat().st_mtime_ns for p in inputs):
-        subprocess.run(["bash", str(ROOT / "build.sh")], check=True, env=build_env)
+        try:
+            subprocess.run(["bash", str(ROOT / "build.sh")], check=True, env=build_env)
+        except subprocess.CalledProcessError:
+            if backend != "flatpak":
+                raise
+            linux_flatpak.build_with_sdk(APP_ID, ROOT, build_env)
+    if backend == "flatpak":
+        linux_flatpak.ensure_compatible(APP_ID, ROOT, client, proxy, build_env)
     return proxy
 
 
@@ -131,7 +139,7 @@ def main():
         if backend == "native":
             if not launcher:
                 launcher = next((p / "hytale-launcher" for p in client.parents if (p / "hytale-launcher").is_file()), None)
-        proxy = build_proxy(args.build)
+        proxy = build_proxy(args.build, backend, client)
         prepare(executable, ROOT / "shaderpack", client.parent / "Assets.zip")
         installed_pack = linux_hook.install(client, proxy, ROOT / "shaderpack")
         config = {"client_dir": str(client), "backend": backend,
@@ -147,7 +155,7 @@ def main():
               f"{'' if linux_hook.MAC else ' launch.sh is optional.'}\n"
               f"Live shader settings: {installed_pack / 'include/AU_Settings.glsl'}\n"
               "Run ./install.sh again after game updates. Use ./install.sh --uninstall to restore vanilla.")
-    except (OSError, ValueError, KeyError, ImportError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, ImportError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Aurora: {error}\n")
 
 
