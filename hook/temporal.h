@@ -165,6 +165,11 @@ static void temporal_prepare(ProgRec *program)
             if (g_temporalBuffers[index].buffer == (GLuint)buffer && g_temporalBuffers[index].frame == g_frame) {
                 memcpy(scene, g_temporalBuffers[index].scene, sizeof(scene)); cached = 1; break;
             }
+        // Not updated yet this frame: the game draws some models before it uploads the frame's camera,
+        // and this is still the last frame's. Wait for a draw after the upload (DeferredFS at the latest).
+        if (!cached && strcmp(program->pname, "DeferredFS"))
+            for (int index = 0; index < 8; index++)
+                if (g_temporalBuffers[index].buffer == (GLuint)buffer) { temporal_uniforms(program); return; }
         if (!cached) {
             GLint previousBuffer;
             r_glGetIntegerv(0x8a28, &previousBuffer);
